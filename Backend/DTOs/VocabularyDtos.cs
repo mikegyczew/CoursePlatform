@@ -46,6 +46,12 @@ public class UpdateVocabularyCategoryDto : CreateVocabularyCategoryDto
 {
 }
 
+public class VocabularySpeechDto
+{
+    [Required, MaxLength(500)]
+    public string Text { get; set; } = string.Empty;
+}
+
 public class VocabularyEnrichmentRequestDto
 {
     [Required, MaxLength(200)]

@@ -13,13 +13,16 @@ public class VocabularyController : ControllerBase
 {
     private readonly VocabularyService _service;
     private readonly IVocabularyEnrichmentProvider _enrichmentProvider;
+    private readonly IHttpClientFactory _httpClientFactory;
 
     public VocabularyController(
         VocabularyService service,
-        IVocabularyEnrichmentProvider enrichmentProvider)
+        IVocabularyEnrichmentProvider enrichmentProvider,
+        IHttpClientFactory httpClientFactory)
     {
         _service = service;
         _enrichmentProvider = enrichmentProvider;
+        _httpClientFactory = httpClientFactory;
     }
 
     [HttpPost("enrich")]
@@ -30,6 +33,36 @@ public class VocabularyController : ControllerBase
         if (GetUserId() is null) return Unauthorized();
         var result = await _enrichmentProvider.EnrichAsync(dto, cancellationToken);
         return Ok(result);
+    }
+
+    [HttpPost("speech")]
+    [Produces("audio/mpeg")]
+    public async Task<IActionResult> Speech(
+        VocabularySpeechDto dto,
+        CancellationToken cancellationToken)
+    {
+        if (GetUserId() is null) return Unauthorized();
+
+        var text = dto.Text.Trim();
+        if (text.Length == 0) return BadRequest("Tekst wymowy jest wymagany.");
+
+        var client = _httpClientFactory.CreateClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Mozilla/5.0 (compatible; CoursePlatform/1.0)"
+        );
+
+        var url = "https://translate.google.com/translate_tts"
+            + "?ie=UTF-8&client=tw-ob&tl=ko&ttsspeed=0.8"
+            + "&q=" + Uri.EscapeDataString(text);
+
+        using var response = await client.GetAsync(url, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return StatusCode((int)response.StatusCode, "Nie udało się pobrać wymowy.");
+        }
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        return File(bytes, "audio/mpeg");
     }
 
     [HttpGet("categories")]

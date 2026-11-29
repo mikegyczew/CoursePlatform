@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { VocabularyItem } from "../types/vocabulary";
 import { getDueVocabularyItems, reviewVocabularyItem } from "../services/vocabularyService";
+import { getAuthToken } from "../services/authService";
 
 interface VocabularyStudyPageProps {
   onBack: () => void;
@@ -20,23 +21,54 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
       .finally(() => setLoading(false));
   }, []);
 
-  function speakKorean(text: string) {
-    if (!("speechSynthesis" in window)) {
-      setError("Czytanie głosowe nie jest obsługiwane przez tę przeglądarkę.");
-      return;
+  async function speakKorean(text: string) {
+    setError(null);
+
+    if ("speechSynthesis" in window) {
+      const voices = window.speechSynthesis.getVoices();
+      const koreanVoice = voices.find((voice) =>
+        voice.lang.toLowerCase().replace("_", "-").startsWith("ko")
+      );
+
+      if (koreanVoice) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = koreanVoice;
+        utterance.lang = "ko-KR";
+        utterance.rate = 0.82;
+        window.speechSynthesis.speak(utterance);
+        return;
+      }
     }
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "ko-KR";
-    const koreanVoice = window.speechSynthesis
-      .getVoices()
-      .find((voice) => voice.lang.toLowerCase().startsWith("ko"));
-    if (koreanVoice) {
-      utterance.voice = koreanVoice;
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error("Brak tokena JWT.");
+      }
+
+      const apiBase = (import.meta.env.VITE_API_URL ?? "").trim();
+      const apiUrl = apiBase
+        ? `${apiBase.replace(/\/$/, "")}/api`
+        : "/api";
+      const response = await fetch(`${apiUrl}/vocabulary/speech`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Serwerowy odczyt głosowy jest chwilowo niedostępny.");
+      }
+
+      const audio = new Audio(URL.createObjectURL(await response.blob()));
+      await audio.play();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się odtworzyć wymowy.");
     }
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
   }
 
   useEffect(() => {
@@ -84,7 +116,7 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
             <button
               type="button"
               className="vocabulary-speak-button"
-              onClick={() => speakKorean(card.word)}
+              onClick={() => void speakKorean(card.word)}
               aria-label="Wypowiedz słowo po koreańsku"
               title="Wypowiedz po koreańsku"
             >

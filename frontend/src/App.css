@@ -1984,16 +1984,20 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
 }
 
 .vocabulary-study-direction {
+  margin: 0 0 1.25rem;
   color: #8fb3c9;
 }
 
 .vocabulary-study-word {
   color: #eaf7fd;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
   font-size: clamp(2.2rem, 8vw, 4.5rem);
   margin: 1rem 0;
 }
@@ -2003,7 +2007,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 0.65rem;
-  margin: 0.5rem 0 1.75rem;
+  width: 100%;
+  margin: 0 0 1.75rem;
 }
 
 .vocabulary-study-word-row .vocabulary-study-word {
@@ -2023,10 +2028,16 @@ body {
 .vocabulary-study-answer {
   display: grid;
   gap: 0.55rem;
-  margin: 0.25rem 0 1.75rem;
+  width: 100%;
+  margin: 1rem 0 1.75rem;
   padding-top: 1.25rem;
   border-top: 1px solid rgba(159, 183, 201, 0.25);
   color: #dceaf1;
+}
+
+.vocabulary-study-answer strong {
+  font-size: 1.35rem;
+  line-height: 1.4;
 }
 
 .vocabulary-study-answer span,
