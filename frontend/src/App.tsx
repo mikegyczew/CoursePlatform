@@ -6,6 +6,8 @@ import { CoursePage } from "./pages/CoursePage";
 import { LessonPage } from "./pages/LessonPage";
 import { LoginPage } from "./pages/LoginPage";
 import { AdminPage } from "./pages/AdminPage";
+import { VocabularyPage } from "./pages/VocabularyPage";
+import { VocabularyStudyPage } from "./pages/VocabularyStudyPage";
 import { getCourses } from "./services/courseService";
 import { ThemeToggle, type Theme } from "./components/ThemeToggle";
 import type { DropboxTrialAccess } from "./services/dropboxAccessService";
@@ -32,6 +34,7 @@ interface AppHeaderProps {
   onLogout: () => void;
   showAdmin: boolean;
   onToggleAdmin: () => void;
+  onVocabulary: () => void;
   courseAccess?: DropboxTrialAccess | null;
 }
 
@@ -42,6 +45,7 @@ function AppHeader({
   onLogout,
   showAdmin,
   onToggleAdmin,
+  onVocabulary,
   courseAccess,
 }: AppHeaderProps) {
   return (
@@ -53,6 +57,9 @@ function AppHeader({
               <button type="button" onClick={onToggleAdmin}>
                 {showAdmin ? "Kursy" : "Panel administratora"}
               </button>
+            )}
+            {user && (
+              <button type="button" onClick={onVocabulary}>Korean Vocabulary</button>
             )}
             {user?.role !== "SuperAdmin" && courseAccess?.hasAccess && (
               <span className="course-access-badge">
@@ -98,6 +105,8 @@ function App() {
   const [selectedLessonId, setSelectedLessonId] =
     useState<number | null>(null);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showVocabulary, setShowVocabulary] = useState(false);
+  const [showVocabularyStudy, setShowVocabularyStudy] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] =
@@ -117,6 +126,8 @@ function App() {
       setCourseAccess(null);
       setSelectedLessonId(null);
       setShowAdmin(false);
+      setShowVocabulary(false);
+      setShowVocabularyStudy(false);
     }
 
     window.addEventListener(
@@ -173,6 +184,8 @@ function App() {
     setCourseAccess(null);
     setSelectedLessonId(null);
     setShowAdmin(false);
+    setShowVocabulary(false);
+    setShowVocabularyStudy(false);
   }
 
   if (showAdmin && user?.role === "SuperAdmin") {
@@ -189,8 +202,63 @@ function App() {
           onLogout={handleLogout}
           showAdmin={showAdmin}
           onToggleAdmin={() => setShowAdmin(false)}
+          onVocabulary={() => setShowVocabulary(true)}
         />
         <AdminPage onBack={() => setShowAdmin(false)} />
+      </div>
+    );
+  }
+
+  if (showVocabularyStudy) {
+    return (
+      <div className="app">
+        <AppHeader
+          user={user}
+          theme={theme}
+          onToggleTheme={() =>
+            setTheme((current) =>
+              current === "dark" ? "light" : "dark"
+            )
+          }
+          onLogout={handleLogout}
+          showAdmin={false}
+          onToggleAdmin={() => setShowAdmin(true)}
+          onVocabulary={() => {
+            setShowVocabularyStudy(false);
+            setShowVocabulary(true);
+          }}
+        />
+        <VocabularyStudyPage onBack={() => {
+          setShowVocabularyStudy(false);
+          setShowVocabulary(true);
+        }} />
+      </div>
+    );
+  }
+
+  if (showVocabulary) {
+    return (
+      <div className="app">
+        <AppHeader
+          user={user}
+          theme={theme}
+          onToggleTheme={() =>
+            setTheme((current) =>
+              current === "dark" ? "light" : "dark"
+            )
+          }
+          onLogout={handleLogout}
+          showAdmin={false}
+          onToggleAdmin={() => setShowAdmin(true)}
+          onVocabulary={() => setShowVocabulary(false)}
+        />
+        <VocabularyPage
+          onBack={() => setShowVocabulary(false)}
+          onStudy={() => {
+            setShowVocabulary(false);
+            setShowVocabularyStudy(true);
+          }}
+        />
       </div>
     );
   }
@@ -212,6 +280,7 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
+          onVocabulary={() => setShowVocabulary(true)}
         />
 
         <LessonPage
@@ -238,6 +307,7 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
+          onVocabulary={() => setShowVocabulary(true)}
           courseAccess={courseAccess}
         />
 
@@ -269,6 +339,7 @@ function App() {
         onLogout={handleLogout}
         showAdmin={false}
         onToggleAdmin={() => setShowAdmin(true)}
+        onVocabulary={() => setShowVocabulary(true)}
       />
 
       <main className="container">

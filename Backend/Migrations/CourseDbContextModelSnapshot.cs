@@ -322,6 +322,191 @@ namespace Backend.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Backend.Models.VocabularyCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("VocabularyCategories");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ExampleSentence")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExampleTranslation")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PartOfSpeech")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Romanization")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceReference")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Translation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Word")
+                        .IsUnique();
+
+                    b.ToTable("VocabularyItems");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyItemCategory", b =>
+                {
+                    b.Property<int>("VocabularyItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VocabularyCategoryId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("VocabularyItemId", "VocabularyCategoryId");
+
+                    b.HasIndex("VocabularyCategoryId");
+
+                    b.ToTable("VocabularyItemCategories");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("EasinessFactor")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LastReviewAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MasteryLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("NextReviewAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RepetitionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VocabularyItemId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("VocabularyItemId")
+                        .IsUnique();
+
+                    b.ToTable("VocabularyProgress");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("NextInterval")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PreviousInterval")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VocabularyItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("WasCorrect")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("VocabularyItemId");
+
+                    b.ToTable("VocabularyReviews");
+                });
+
             modelBuilder.Entity("Backend.Models.DropboxCouponRedemption", b =>
                 {
                     b.HasOne("Backend.Models.DropboxCoupon", "Coupon")
@@ -393,9 +578,100 @@ namespace Backend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Backend.Models.VocabularyCategory", b =>
+                {
+                    b.HasOne("Backend.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyItem", b =>
+                {
+                    b.HasOne("Backend.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyItemCategory", b =>
+                {
+                    b.HasOne("Backend.Models.VocabularyCategory", "VocabularyCategory")
+                        .WithMany("ItemCategories")
+                        .HasForeignKey("VocabularyCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.VocabularyItem", "VocabularyItem")
+                        .WithMany("ItemCategories")
+                        .HasForeignKey("VocabularyItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("VocabularyCategory");
+
+                    b.Navigation("VocabularyItem");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyProgress", b =>
+                {
+                    b.HasOne("Backend.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.VocabularyItem", "VocabularyItem")
+                        .WithOne("Progress")
+                        .HasForeignKey("Backend.Models.VocabularyProgress", "VocabularyItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+
+                    b.Navigation("VocabularyItem");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyReview", b =>
+                {
+                    b.HasOne("Backend.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.VocabularyItem", "VocabularyItem")
+                        .WithMany()
+                        .HasForeignKey("VocabularyItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+
+                    b.Navigation("VocabularyItem");
+                });
+
             modelBuilder.Entity("Backend.Models.Course", b =>
                 {
                     b.Navigation("Lessons");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyCategory", b =>
+                {
+                    b.Navigation("ItemCategories");
+                });
+
+            modelBuilder.Entity("Backend.Models.VocabularyItem", b =>
+                {
+                    b.Navigation("ItemCategories");
+
+                    b.Navigation("Progress");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,273 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import type { CreateVocabularyItem, VocabularyItem } from "../types/vocabulary";
+import {
+  createVocabularyCategory,
+  createVocabularyItem,
+  createVocabularyItems,
+  deleteVocabularyItem,
+  getVocabularyCategories,
+  getVocabularyItems,
+  updateVocabularyItem,
+  bulkAssignCategories,
+} from "../services/vocabularyService";
+
+interface VocabularyPageProps {
+  onBack: () => void;
+  onStudy: () => void;
+}
+
+export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
+  const [items, setItems] = useState<VocabularyItem[]>([]);
+  const [categories, setCategories] = useState<{ id: number; name: string; description: string | null }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currentTime] = useState(() => Date.now());
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<number | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "new" | "due" | "mastered">("all");
+  const [sort, setSort] = useState<"newest" | "mastery">("newest");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [bulkCategory, setBulkCategory] = useState<number | "">("");
+  const [bulkText, setBulkText] = useState("");
+  const [showBulk, setShowBulk] = useState(false);
+  const [editing, setEditing] = useState<VocabularyItem | null>(null);
+  const [form, setForm] = useState<CreateVocabularyItem>({ word: "", translation: "", source: "Duolingo" });
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const [loadedItems, loadedCategories] = await Promise.all([
+        getVocabularyItems(),
+        getVocabularyCategories(),
+      ]);
+      setItems(loadedItems);
+      setCategories(loadedCategories);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się pobrać słownictwa.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([getVocabularyItems(), getVocabularyCategories()])
+      .then(([loadedItems, loadedCategories]) => {
+        if (cancelled) return;
+        setItems(loadedItems);
+        setCategories(loadedCategories);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Nie udało się pobrać słownictwa.");
+        setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const now = currentTime;
+    const filteredItems = items.filter((item) => {
+      const matchesSearch = !query || item.word.toLowerCase().includes(query) || item.translation.toLowerCase().includes(query);
+      const matchesCategory = categoryFilter === "all" || item.categories.some((category) => category.id === categoryFilter);
+      const matchesStatus = statusFilter === "all"
+        || (statusFilter === "new" && item.progress.repetitionCount === 0)
+        || (statusFilter === "due" && Date.parse(item.progress.nextReviewAt) <= now)
+        || (statusFilter === "mastered" && item.progress.masteryLevel >= 4);
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+
+    return [...filteredItems].sort((left, right) => sort === "mastery"
+      ? right.progress.masteryLevel - left.progress.masteryLevel
+      : Date.parse(right.createdAt) - Date.parse(left.createdAt));
+  }, [items, search, categoryFilter, statusFilter, sort, currentTime]);
+
+  function resetForm() {
+    setForm({ word: "", translation: "", source: "Duolingo" });
+    setEditing(null);
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setSuccess(null);
+    try {
+      if (editing) {
+        await updateVocabularyItem(editing.id, form);
+      } else {
+        await createVocabularyItem(form);
+      }
+      await load();
+      resetForm();
+      setSuccess(editing ? "Zapisano zmiany." : "Dodano słówko i możesz od razu dodać kolejne.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się zapisać słówka.");
+    }
+  }
+
+  async function handleBulkSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const parsed = bulkText.split(/\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+      const separator = line.includes(" - ") ? " - " : line.includes(" – ") ? " – " : "|";
+      const [word, ...rest] = separator === "|" ? line.split("|") : line.split(separator);
+      return { word: (word ?? "").trim(), translation: rest.join(separator).trim(), source: "Duolingo" };
+    }).filter((item) => item.word);
+    if (parsed.length === 0) {
+      setError("Nie znaleziono żadnych prawidłowych wpisów.");
+      return;
+    }
+    try {
+      await createVocabularyItems(parsed);
+      setBulkText("");
+      setShowBulk(false);
+      setSuccess(`Dodano fiszki: ${parsed.length}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się dodać wielu słówek.");
+    }
+  }
+
+  async function handleCreateCategory() {
+    const name = window.prompt("Nazwa nowej kategorii");
+    if (!name) return;
+    try {
+      await createVocabularyCategory(name);
+      await load();
+      setSuccess("Dodano kategorię.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się utworzyć kategorii.");
+    }
+  }
+
+  async function handleBulkCategory() {
+    if (!bulkCategory || selected.length === 0) return;
+    await bulkAssignCategories(selected, [Number(bulkCategory)]);
+    setSelected([]);
+    await load();
+  }
+
+  function startEdit(item: VocabularyItem) {
+    setEditing(item);
+    setForm({
+      word: item.word,
+      translation: item.translation,
+      romanization: item.romanization ?? "",
+      partOfSpeech: item.partOfSpeech ?? "",
+      exampleSentence: item.exampleSentence ?? "",
+      exampleTranslation: item.exampleTranslation ?? "",
+      notes: item.notes ?? "",
+      source: item.source ?? "",
+      sourceReference: item.sourceReference ?? "",
+      categoryIds: item.categories.map((category) => category.id),
+    });
+  }
+
+  async function handleDelete(itemId: number) {
+    if (!window.confirm("Usunąć tę fiszkę?")) return;
+    await deleteVocabularyItem(itemId);
+    await load();
+  }
+
+  return (
+    <main className="container vocabulary-page">
+      <button className="back-button" type="button" onClick={onBack}>← Powrót do kursów</button>
+      <section className="vocabulary-heading">
+        <div>
+          <p className="vocabulary-kicker">Korean – Personal Vocabulary</p>
+          <h2>Moje słownictwo</h2>
+        </div>
+        <div className="vocabulary-heading-actions">
+          <button type="button" onClick={onStudy}>Rozpocznij naukę</button>
+          <button type="button" onClick={() => setShowBulk((value) => !value)}>Dodaj wiele słów</button>
+        </div>
+      </section>
+
+      {error && <p className="status error">{error}</p>}
+      {success && <p className="status success">{success}</p>}
+
+      <section className="vocabulary-dashboard">
+        <article><strong>{items.length}</strong><span>Wszystkie słówka</span></article>
+        <article><strong>{items.filter((item) => item.progress.nextReviewAt <= new Date().toISOString()).length}</strong><span>Do powtórki</span></article>
+        <article><strong>{items.filter((item) => item.progress.repetitionCount === 0).length}</strong><span>Nowe</span></article>
+        <article><strong>{items.filter((item) => item.progress.masteryLevel >= 4).length}</strong><span>Opanowane</span></article>
+      </section>
+
+      {showBulk && (
+        <form className="vocabulary-panel" onSubmit={handleBulkSubmit}>
+          <h3>Dodaj wiele słów</h3>
+          <textarea value={bulkText} onChange={(event) => setBulkText(event.target.value)} rows={8} placeholder={"학교 - szkoła\n물 - woda\n사람 - osoba"} />
+          <button type="submit">Dodaj fiszki</button>
+        </form>
+      )}
+
+      <form className="vocabulary-panel vocabulary-add-form" onSubmit={handleSubmit}>
+        <h3>{editing ? "Edytuj słówko" : "Szybkie dodawanie"}</h3>
+        <div className="vocabulary-form-grid">
+          <label>Koreańskie słowo<input required value={form.word} onChange={(event) => setForm({ ...form, word: event.target.value })} /></label>
+          <label>Polskie tłumaczenie<input required value={form.translation} onChange={(event) => setForm({ ...form, translation: event.target.value })} /></label>
+          <label>Romanizacja<input value={form.romanization ?? ""} onChange={(event) => setForm({ ...form, romanization: event.target.value })} /></label>
+          <label>Zdanie po koreańsku<input value={form.exampleSentence ?? ""} onChange={(event) => setForm({ ...form, exampleSentence: event.target.value })} /></label>
+        </div>
+        <div className="vocabulary-form-actions">
+          {editing && <button type="button" onClick={resetForm}>Anuluj</button>}
+          <button type="submit">{editing ? "Zapisz zmiany" : "Dodaj słówko"}</button>
+        </div>
+      </form>
+
+      <section className="vocabulary-panel">
+        <div className="vocabulary-toolbar">
+          <input aria-label="Szukaj" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Szukaj po koreańskim lub polskim" />
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value === "all" ? "all" : Number(event.target.value))}>
+            <option value="all">Wszystkie kategorie</option>
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
+            <option value="all">Wszystkie statusy</option>
+            <option value="new">Nowe</option>
+            <option value="due">Do powtórki</option>
+            <option value="mastered">Opanowane</option>
+          </select>
+          <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+            <option value="newest">Najnowsze</option>
+            <option value="mastery">Po poziomie opanowania</option>
+          </select>
+          <button type="button" onClick={handleCreateCategory}>Dodaj kategorię</button>
+        </div>
+
+        {selected.length > 0 && (
+          <div className="vocabulary-bulk-actions">
+            <span>Zaznaczono: {selected.length}</span>
+            <select value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value === "" ? "" : Number(event.target.value))}>
+              <option value="">Wybierz kategorię</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <button type="button" onClick={() => void handleBulkCategory()}>Przypisz</button>
+          </div>
+        )}
+
+        {loading ? <p className="status">Ładowanie słownictwa...</p> : (
+          <div className="vocabulary-list">
+            {filtered.map((item) => (
+              <article className="vocabulary-row" key={item.id}>
+                <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} aria-label={`Zaznacz ${item.word}`} />
+                <div className="vocabulary-word"><strong>{item.word}</strong>{item.romanization && <span>{item.romanization}</span>}</div>
+                <div className="vocabulary-translation">{item.translation}</div>
+                <div className="vocabulary-tags">{item.categories.map((category) => <span key={category.id}>{category.name}</span>)}</div>
+                <div className="vocabulary-row-actions">
+                  <button type="button" onClick={() => startEdit(item)}>Edytuj</button>
+                  <button type="button" className="vocabulary-delete" onClick={() => void handleDelete(item.id)}>Usuń</button>
+                </div>
+              </article>
+            ))}
+            {filtered.length === 0 && <p className="status">Brak pasujących słówek.</p>}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

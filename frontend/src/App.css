@@ -1736,3 +1736,328 @@ body {
   color: #126c99;
   border-color: #b7d4e6;
 }
+
+.vocabulary-page {
+  padding-bottom: 3rem;
+}
+
+.vocabulary-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  margin: 1.25rem 0;
+}
+
+.vocabulary-heading h2 {
+  margin: 0.2rem 0 0;
+  color: #62aee0;
+}
+
+.vocabulary-kicker {
+  margin: 0;
+  color: #8fb3c9;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.vocabulary-dashboard {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.vocabulary-dashboard article,
+.vocabulary-panel {
+  background: rgba(8, 24, 38, 0.86);
+  border: 1px solid #29465a;
+  border-radius: 14px;
+}
+
+.vocabulary-dashboard article {
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.vocabulary-dashboard strong {
+  color: #74c7ef;
+  font-size: 1.55rem;
+}
+
+.vocabulary-dashboard span {
+  color: #acc2d1;
+  margin-top: 0.25rem;
+}
+
+.vocabulary-panel {
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.vocabulary-panel h3 {
+  margin-top: 0;
+  color: #ccecff;
+}
+
+.vocabulary-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.vocabulary-form-grid label {
+  display: grid;
+  gap: 0.35rem;
+  color: #b9d0df;
+}
+
+.vocabulary-panel input,
+.vocabulary-panel textarea,
+.vocabulary-panel select,
+.vocabulary-toolbar input,
+.vocabulary-toolbar select,
+.vocabulary-bulk-actions select {
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 1px solid #37566a;
+  border-radius: 8px;
+  background: #102637;
+  color: #eaf7fd;
+  padding: 0.65rem 0.75rem;
+}
+
+.vocabulary-panel textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.vocabulary-form-actions,
+.vocabulary-toolbar,
+.vocabulary-bulk-actions {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  margin-top: 0.8rem;
+}
+
+.vocabulary-form-actions {
+  justify-content: flex-end;
+}
+
+.vocabulary-toolbar input {
+  flex: 1;
+}
+
+.vocabulary-bulk-actions {
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: rgba(31, 93, 126, 0.25);
+}
+
+.vocabulary-list {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+}
+
+.vocabulary-row {
+  display: grid;
+  grid-template-columns: 28px minmax(150px, 1fr) minmax(160px, 1fr) minmax(120px, 0.7fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid #263f50;
+  border-radius: 10px;
+  background: #0d1e2b;
+}
+
+.vocabulary-word,
+.vocabulary-translation {
+  display: flex;
+  flex-direction: column;
+}
+
+.vocabulary-word strong {
+  color: #eaf7fd;
+  font-size: 1.05rem;
+}
+
+.vocabulary-word span {
+  color: #8fb3c9;
+  font-size: 0.82rem;
+}
+
+.vocabulary-translation {
+  color: #d2e5ef;
+}
+
+.vocabulary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.vocabulary-tags span {
+  padding: 0.22rem 0.45rem;
+  border-radius: 999px;
+  background: #183b4e;
+  color: #9fd2ec;
+  font-size: 0.78rem;
+}
+
+.vocabulary-row-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.vocabulary-delete {
+  color: #ffb5b5 !important;
+}
+
+.status.success {
+  color: #9bd6b3;
+  border-color: #3d7355;
+  background: #10291c;
+}
+
+:root[data-theme="light"] .vocabulary-heading h2,
+:root[data-theme="light"] .vocabulary-panel h3 {
+  color: #126c99;
+}
+
+:root[data-theme="light"] .vocabulary-dashboard article,
+:root[data-theme="light"] .vocabulary-panel {
+  background: #ffffff;
+  border-color: #c9dce8;
+}
+
+:root[data-theme="light"] .vocabulary-dashboard strong {
+  color: #0878aa;
+}
+
+:root[data-theme="light"] .vocabulary-dashboard span,
+:root[data-theme="light"] .vocabulary-form-grid label,
+:root[data-theme="light"] .vocabulary-kicker {
+  color: #49677d;
+}
+
+:root[data-theme="light"] .vocabulary-panel input,
+:root[data-theme="light"] .vocabulary-panel textarea,
+:root[data-theme="light"] .vocabulary-panel select,
+:root[data-theme="light"] .vocabulary-toolbar input,
+:root[data-theme="light"] .vocabulary-toolbar select,
+:root[data-theme="light"] .vocabulary-bulk-actions select {
+  color: #243447;
+  background: #f8fbfd;
+  border-color: #c9dce8;
+}
+
+:root[data-theme="light"] .vocabulary-row {
+  background: #f8fbfd;
+  border-color: #d4e4ec;
+}
+
+:root[data-theme="light"] .vocabulary-word strong,
+:root[data-theme="light"] .vocabulary-translation {
+  color: #34495b;
+}
+
+:root[data-theme="light"] .vocabulary-tags span {
+  color: #0878aa;
+  background: #eaf7fc;
+}
+
+  .vocabulary-heading-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+.vocabulary-study-card,
+.vocabulary-study-complete {
+  max-width: 680px;
+  min-height: 280px;
+  margin: 2rem auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.vocabulary-study-direction {
+  color: #8fb3c9;
+}
+
+.vocabulary-study-word {
+  color: #eaf7fd;
+  font-size: clamp(2.2rem, 8vw, 4.5rem);
+  margin: 1rem 0;
+}
+
+.vocabulary-study-answer {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  color: #dceaf1;
+}
+
+.vocabulary-study-answer span,
+.vocabulary-study-answer p {
+  color: #9fb8c7;
+  margin: 0.15rem;
+}
+
+.vocabulary-rating-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(90px, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+:root[data-theme="light"] .vocabulary-study-word,
+:root[data-theme="light"] .vocabulary-study-answer {
+  color: #34495b;
+}
+
+:root[data-theme="light"] .vocabulary-study-answer span,
+:root[data-theme="light"] .vocabulary-study-answer p,
+:root[data-theme="light"] .vocabulary-study-direction {
+  color: #627b8d;
+}
+
+@media (max-width: 760px) {
+  .vocabulary-heading {
+    align-items: flex-start;
+    gap: 0.8rem;
+  }
+
+  .vocabulary-dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vocabulary-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vocabulary-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .vocabulary-row {
+    grid-template-columns: 28px 1fr auto;
+  }
+
+  .vocabulary-translation,
+  .vocabulary-tags {
+    grid-column: 2 / -1;
+  }
+
+  .vocabulary-row-actions {
+    grid-column: 3;
+  }
+}

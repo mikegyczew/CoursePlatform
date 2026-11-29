@@ -24,6 +24,11 @@ public class CourseDbContext : DbContext
         Set<PendingRegistration>();
     public DbSet<PasswordResetToken> PasswordResetTokens =>
         Set<PasswordResetToken>();
+    public DbSet<VocabularyItem> VocabularyItems => Set<VocabularyItem>();
+    public DbSet<VocabularyCategory> VocabularyCategories => Set<VocabularyCategory>();
+    public DbSet<VocabularyItemCategory> VocabularyItemCategories => Set<VocabularyItemCategory>();
+    public DbSet<VocabularyProgress> VocabularyProgress => Set<VocabularyProgress>();
+    public DbSet<VocabularyReview> VocabularyReviews => Set<VocabularyReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -119,6 +124,69 @@ public class CourseDbContext : DbContext
             .HasOne(redemption => redemption.User)
             .WithMany()
             .HasForeignKey(redemption => redemption.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyCategory>()
+            .HasIndex(category => new { category.UserId, category.Name })
+            .IsUnique();
+
+        modelBuilder.Entity<VocabularyCategory>()
+            .HasOne(category => category.User)
+            .WithMany()
+            .HasForeignKey(category => category.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyItem>()
+            .HasIndex(item => new { item.UserId, item.Word })
+            .IsUnique();
+
+        modelBuilder.Entity<VocabularyItem>()
+            .HasOne(item => item.User)
+            .WithMany()
+            .HasForeignKey(item => item.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyItemCategory>()
+            .HasKey(link => new { link.VocabularyItemId, link.VocabularyCategoryId });
+
+        modelBuilder.Entity<VocabularyItemCategory>()
+            .HasOne(link => link.VocabularyItem)
+            .WithMany(item => item.ItemCategories)
+            .HasForeignKey(link => link.VocabularyItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyItemCategory>()
+            .HasOne(link => link.VocabularyCategory)
+            .WithMany(category => category.ItemCategories)
+            .HasForeignKey(link => link.VocabularyCategoryId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyProgress>()
+            .HasIndex(progress => progress.VocabularyItemId)
+            .IsUnique();
+
+        modelBuilder.Entity<VocabularyProgress>()
+            .HasOne(progress => progress.VocabularyItem)
+            .WithOne(item => item.Progress)
+            .HasForeignKey<VocabularyProgress>(progress => progress.VocabularyItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyProgress>()
+            .HasOne(progress => progress.User)
+            .WithMany()
+            .HasForeignKey(progress => progress.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyReview>()
+            .HasOne(review => review.VocabularyItem)
+            .WithMany()
+            .HasForeignKey(review => review.VocabularyItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<VocabularyReview>()
+            .HasOne(review => review.User)
+            .WithMany()
+            .HasForeignKey(review => review.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

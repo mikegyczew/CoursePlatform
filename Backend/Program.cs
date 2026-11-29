@@ -49,6 +49,8 @@ builder.Services.AddScoped<CourseService>();
 builder.Services.AddScoped<LessonService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<LessonProgressService>();
+builder.Services.AddScoped<VocabularyService>();
+builder.Services.AddSingleton<IVocabularyEnrichmentProvider, NoOpVocabularyEnrichmentProvider>();
 builder.Services.AddScoped<DropboxLessonProgressService>();
 builder.Services.AddScoped<DropboxCouponService>();
 builder.Services.AddScoped<IAdminService, AdminService>();

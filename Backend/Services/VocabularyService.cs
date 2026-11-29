@@ -1,0 +1,356 @@
+using Backend.Data;
+using Backend.DTOs;
+using Backend.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Backend.Services;
+
+public class VocabularyService
+{
+    private readonly CourseDbContext _db;
+
+    public VocabularyService(CourseDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<VocabularyCategoryDto>> GetCategoriesAsync(int userId)
+    {
+        return await _db.VocabularyCategories
+            .AsNoTracking()
+            .Where(category => category.UserId == userId)
+            .OrderBy(category => category.Name)
+            .Select(category => new VocabularyCategoryDto
+            {
+                Id = category.Id,
+                Name = category.Name,
+                Description = category.Description
+            })
+            .ToListAsync();
+    }
+
+    public async Task<VocabularyCategoryDto?> CreateCategoryAsync(int userId, CreateVocabularyCategoryDto dto)
+    {
+        var name = dto.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name)) return null;
+
+        var exists = await _db.VocabularyCategories.AnyAsync(category =>
+            category.UserId == userId && category.Name.ToLower() == name.ToLower());
+        if (exists) return null;
+
+        var category = new VocabularyCategory
+        {
+            UserId = userId,
+            Name = name,
+            Description = dto.Description?.Trim()
+        };
+        _db.VocabularyCategories.Add(category);
+        await _db.SaveChangesAsync();
+        return new VocabularyCategoryDto { Id = category.Id, Name = category.Name, Description = category.Description };
+    }
+
+    public async Task<VocabularyCategoryDto?> UpdateCategoryAsync(int userId, int categoryId, UpdateVocabularyCategoryDto dto)
+    {
+        var category = await _db.VocabularyCategories
+            .FirstOrDefaultAsync(value => value.Id == categoryId && value.UserId == userId);
+        if (category is null || string.IsNullOrWhiteSpace(dto.Name)) return null;
+
+        var name = dto.Name.Trim();
+        var duplicate = await _db.VocabularyCategories.AnyAsync(value =>
+            value.UserId == userId && value.Id != categoryId && value.Name.ToLower() == name.ToLower());
+        if (duplicate) return null;
+
+        category.Name = name;
+        category.Description = dto.Description?.Trim();
+        await _db.SaveChangesAsync();
+        return new VocabularyCategoryDto { Id = category.Id, Name = category.Name, Description = category.Description };
+    }
+
+    public async Task<bool> DeleteCategoryAsync(int userId, int categoryId)
+    {
+        var category = await _db.VocabularyCategories
+            .FirstOrDefaultAsync(value => value.Id == categoryId && value.UserId == userId);
+        if (category is null) return false;
+        _db.VocabularyCategories.Remove(category);
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<List<VocabularyItemDto>> GetItemsAsync(int userId)
+    {
+        return await _db.VocabularyItems
+            .AsNoTracking()
+            .Where(item => item.UserId == userId)
+            .Include(item => item.ItemCategories).ThenInclude(link => link.VocabularyCategory)
+            .Include(item => item.Progress)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => MapItem(item))
+            .ToListAsync();
+    }
+
+    public async Task<VocabularyItemDto?> GetItemAsync(int userId, int itemId)
+    {
+        var item = await _db.VocabularyItems
+            .AsNoTracking()
+            .Include(value => value.ItemCategories).ThenInclude(link => link.VocabularyCategory)
+            .Include(value => value.Progress)
+            .FirstOrDefaultAsync(value => value.Id == itemId && value.UserId == userId);
+        return item is null ? null : MapItem(item);
+    }
+
+    public async Task<VocabularyItemDto?> CreateItemAsync(int userId, CreateVocabularyItemDto dto)
+    {
+        var normalizedWord = Normalize(dto.Word);
+        var normalizedTranslation = Normalize(dto.Translation);
+        if (string.IsNullOrEmpty(normalizedWord) || string.IsNullOrEmpty(normalizedTranslation)) return null;
+
+        var duplicate = await _db.VocabularyItems.AnyAsync(item =>
+            item.UserId == userId && item.Word.ToLower() == normalizedWord.ToLower());
+        if (duplicate) return null;
+
+        var item = new VocabularyItem
+        {
+            UserId = userId,
+            LanguageCode = "ko",
+            Word = dto.Word.Trim(),
+            Translation = dto.Translation.Trim(),
+            Romanization = Clean(dto.Romanization),
+            PartOfSpeech = Clean(dto.PartOfSpeech),
+            ExampleSentence = Clean(dto.ExampleSentence),
+            ExampleTranslation = Clean(dto.ExampleTranslation),
+            Notes = Clean(dto.Notes),
+            Source = Clean(dto.Source),
+            SourceReference = Clean(dto.SourceReference)
+        };
+
+        await AddCategoriesAsync(item, userId, dto.CategoryIds);
+        item.Progress = new VocabularyProgress
+        {
+            UserId = userId,
+            NextReviewAt = DateTime.UtcNow
+        };
+        _db.VocabularyItems.Add(item);
+        await _db.SaveChangesAsync();
+
+        return await GetItemAsync(userId, item.Id);
+    }
+
+    public async Task<List<VocabularyItemDto>> CreateItemsAsync(int userId, CreateVocabularyItemsDto dto)
+    {
+        var result = new List<VocabularyItemDto>();
+        foreach (var itemDto in dto.Items)
+        {
+            var item = await CreateItemAsync(userId, itemDto);
+            if (item is not null) result.Add(item);
+        }
+        return result;
+    }
+
+    public async Task<VocabularyItemDto?> UpdateItemAsync(int userId, int itemId, UpdateVocabularyItemDto dto)
+    {
+        var item = await _db.VocabularyItems
+            .Include(value => value.ItemCategories)
+            .FirstOrDefaultAsync(value => value.Id == itemId && value.UserId == userId);
+        if (item is null) return null;
+
+        if (string.IsNullOrWhiteSpace(dto.Word) || string.IsNullOrWhiteSpace(dto.Translation)) return null;
+
+        item.Word = dto.Word.Trim();
+        item.Translation = dto.Translation.Trim();
+        item.Romanization = Clean(dto.Romanization);
+        item.PartOfSpeech = Clean(dto.PartOfSpeech);
+        item.ExampleSentence = Clean(dto.ExampleSentence);
+        item.ExampleTranslation = Clean(dto.ExampleTranslation);
+        item.Notes = Clean(dto.Notes);
+        item.Source = Clean(dto.Source);
+        item.SourceReference = Clean(dto.SourceReference);
+        item.UpdatedAt = DateTime.UtcNow;
+
+        _db.VocabularyItemCategories.RemoveRange(item.ItemCategories);
+        item.ItemCategories.Clear();
+        await AddCategoriesAsync(item, userId, dto.CategoryIds);
+        await _db.SaveChangesAsync();
+        return await GetItemAsync(userId, item.Id);
+    }
+
+    public async Task<bool> DeleteItemAsync(int userId, int itemId)
+    {
+        var item = await _db.VocabularyItems.FirstOrDefaultAsync(value => value.Id == itemId && value.UserId == userId);
+        if (item is null) return false;
+        _db.VocabularyItems.Remove(item);
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<int> BulkDeleteItemsAsync(int userId, List<int> itemIds)
+    {
+        var items = await _db.VocabularyItems
+            .Where(item => item.UserId == userId && itemIds.Contains(item.Id))
+            .ToListAsync();
+        _db.VocabularyItems.RemoveRange(items);
+        await _db.SaveChangesAsync();
+        return items.Count;
+    }
+
+    public async Task<bool> BulkAssignCategoriesAsync(int userId, VocabularyBulkCategoriesDto dto)
+    {
+        var itemIds = dto.ItemIds.Distinct().ToList();
+        var categoryIds = dto.CategoryIds.Distinct().ToList();
+
+        var validItemIds = await _db.VocabularyItems
+            .Where(item => item.UserId == userId && itemIds.Contains(item.Id))
+            .Select(item => item.Id)
+            .ToListAsync();
+        var validCategoryIds = await _db.VocabularyCategories
+            .Where(category => category.UserId == userId && categoryIds.Contains(category.Id))
+            .Select(category => category.Id)
+            .ToListAsync();
+
+        if (validItemIds.Count == 0 || validCategoryIds.Count == 0) return false;
+
+        foreach (var itemId in validItemIds)
+        {
+            foreach (var categoryId in validCategoryIds)
+            {
+                var exists = await _db.VocabularyItemCategories.AnyAsync(link =>
+                    link.VocabularyItemId == itemId && link.VocabularyCategoryId == categoryId);
+                if (!exists)
+                {
+                    _db.VocabularyItemCategories.Add(new VocabularyItemCategory
+                    {
+                        VocabularyItemId = itemId,
+                        VocabularyCategoryId = categoryId
+                    });
+                }
+            }
+        }
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<VocabularyProgressDto?> ReviewItemAsync(int userId, int itemId, int rating)
+    {
+        if (rating < 0 || rating > 3) return null;
+
+        var progress = await _db.VocabularyProgress
+            .Include(value => value.VocabularyItem)
+            .FirstOrDefaultAsync(value =>
+                value.UserId == userId && value.VocabularyItemId == itemId);
+        if (progress is null) return null;
+
+        var previousInterval = progress.IntervalDays;
+        var wasCorrect = rating >= 2;
+
+        if (rating == 0)
+        {
+            progress.RepetitionCount++;
+            progress.ErrorCount++;
+            progress.IntervalDays = 0;
+            progress.EasinessFactor = Math.Max(1.3, progress.EasinessFactor - 0.20);
+            progress.MasteryLevel = Math.Max(0, progress.MasteryLevel - 1);
+        }
+        else if (rating == 1)
+        {
+            progress.RepetitionCount++;
+            progress.ErrorCount++;
+            progress.IntervalDays = 1;
+            progress.EasinessFactor = Math.Max(1.3, progress.EasinessFactor - 0.15);
+            progress.MasteryLevel = Math.Max(0, progress.MasteryLevel - 1);
+        }
+        else
+        {
+            progress.RepetitionCount++;
+            progress.EasinessFactor = Math.Clamp(progress.EasinessFactor + (rating == 3 ? 0.15 : 0.05), 1.3, 3.0);
+            progress.IntervalDays = progress.RepetitionCount switch
+            {
+                1 => 1,
+                2 => 3,
+                _ => Math.Max(1, (int)Math.Round(progress.IntervalDays * progress.EasinessFactor))
+            };
+            progress.MasteryLevel = Math.Min(5, progress.MasteryLevel + 1);
+        }
+
+        progress.LastReviewAt = DateTime.UtcNow;
+        progress.NextReviewAt = DateTime.UtcNow.AddDays(progress.IntervalDays);
+
+        _db.VocabularyReviews.Add(new VocabularyReview
+        {
+            VocabularyItemId = itemId,
+            UserId = userId,
+            Rating = rating,
+            WasCorrect = wasCorrect,
+            PreviousInterval = previousInterval,
+            NextInterval = progress.IntervalDays
+        });
+
+        await _db.SaveChangesAsync();
+        return new VocabularyProgressDto
+        {
+            RepetitionCount = progress.RepetitionCount,
+            ErrorCount = progress.ErrorCount,
+            EasinessFactor = progress.EasinessFactor,
+            IntervalDays = progress.IntervalDays,
+            NextReviewAt = progress.NextReviewAt,
+            LastReviewAt = progress.LastReviewAt,
+            MasteryLevel = progress.MasteryLevel
+        };
+    }
+
+    private async Task AddCategoriesAsync(VocabularyItem item, int userId, List<int> categoryIds)
+    {
+        var validIds = await _db.VocabularyCategories
+            .Where(category => category.UserId == userId && categoryIds.Contains(category.Id))
+            .Select(category => category.Id)
+            .ToListAsync();
+
+        foreach (var categoryId in validIds.Distinct())
+        {
+            item.ItemCategories.Add(new VocabularyItemCategory
+            {
+                VocabularyItem = item,
+                VocabularyCategoryId = categoryId
+            });
+        }
+    }
+
+    private static VocabularyItemDto MapItem(VocabularyItem item)
+    {
+        return new VocabularyItemDto
+        {
+            Id = item.Id,
+            LanguageCode = item.LanguageCode,
+            Word = item.Word,
+            Translation = item.Translation,
+            Romanization = item.Romanization,
+            PartOfSpeech = item.PartOfSpeech,
+            ExampleSentence = item.ExampleSentence,
+            ExampleTranslation = item.ExampleTranslation,
+            Notes = item.Notes,
+            Source = item.Source,
+            SourceReference = item.SourceReference,
+            CreatedAt = item.CreatedAt,
+            UpdatedAt = item.UpdatedAt,
+            Categories = item.ItemCategories.Select(link => new VocabularyCategoryDto
+            {
+                Id = link.VocabularyCategory.Id,
+                Name = link.VocabularyCategory.Name,
+                Description = link.VocabularyCategory.Description
+            }).ToList(),
+            Progress = item.Progress is null
+                ? new VocabularyProgressDto()
+                : new VocabularyProgressDto
+                {
+                    RepetitionCount = item.Progress.RepetitionCount,
+                    ErrorCount = item.Progress.ErrorCount,
+                    EasinessFactor = item.Progress.EasinessFactor,
+                    IntervalDays = item.Progress.IntervalDays,
+                    NextReviewAt = item.Progress.NextReviewAt,
+                    LastReviewAt = item.Progress.LastReviewAt,
+                    MasteryLevel = item.Progress.MasteryLevel
+                }
+        };
+    }
+
+    private static string Normalize(string value) => value.Trim();
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
