@@ -191,6 +191,123 @@ public class VocabularyService
         return true;
     }
 
+    public async Task<int> CopyCategoryAsync(int userId, CopyVocabularyCategoryDto dto)
+    {
+        var sourceCategoryValid = await _db.VocabularyCategories
+            .AnyAsync(category => category.Id == dto.SourceCategoryId && category.UserId == userId);
+        var personalCategoryValid = await _db.VocabularyCategories
+            .AnyAsync(category => category.Id == dto.PersonalCategoryId && category.UserId == userId);
+        if (!sourceCategoryValid || !personalCategoryValid) return 0;
+
+        var sourceItems = await _db.VocabularyItems
+            .AsNoTracking()
+            .Include(item => item.Progress)
+            .Where(item => item.UserId == userId &&
+                item.ItemCategories.Any(link => link.VocabularyCategoryId == dto.SourceCategoryId))
+            .ToListAsync();
+
+        var existingKeys = await _db.VocabularyItems
+            .Where(item => item.UserId == userId)
+            .Select(item => new { item.Word, item.Translation })
+            .ToHashSetAsync();
+
+        var copied = 0;
+        foreach (var source in sourceItems)
+        {
+            var key = new { source.Word, source.Translation };
+            if (existingKeys.Contains(key))
+            {
+                await BulkAssignCategoriesAsync(userId, new VocabularyBulkCategoriesDto
+                {
+                    ItemIds = [source.Id],
+                    CategoryIds = [dto.PersonalCategoryId]
+                });
+                continue;
+            }
+
+            var copy = new VocabularyItem
+            {
+                UserId = userId,
+                LanguageCode = source.LanguageCode,
+                Word = source.Word,
+                Translation = source.Translation,
+                Romanization = source.Romanization,
+                PartOfSpeech = source.PartOfSpeech,
+                ExampleSentence = source.ExampleSentence,
+                ExampleTranslation = source.ExampleTranslation,
+                Notes = source.Notes,
+                Source = source.Source,
+                SourceReference = source.SourceReference,
+                CefrLevel = source.CefrLevel
+            };
+            copy.ItemCategories.Add(new VocabularyItemCategory
+            {
+                VocabularyItem = copy,
+                VocabularyCategoryId = dto.PersonalCategoryId
+            });
+            copy.Progress = new VocabularyProgress
+            {
+                UserId = userId,
+                NextReviewAt = DateTime.UtcNow
+            };
+            _db.VocabularyItems.Add(copy);
+            existingKeys.Add(key);
+            copied++;
+        }
+
+        await _db.SaveChangesAsync();
+        return copied;
+    }
+
+    public async Task<bool> ResetItemReviewsAsync(int userId, int itemId)
+    {
+        var progress = await _db.VocabularyProgress
+            .FirstOrDefaultAsync(value => value.UserId == userId && value.VocabularyItemId == itemId);
+        if (progress is null)
+        {
+            var itemExists = await _db.VocabularyItems
+                .AnyAsync(item => item.Id == itemId && item.UserId == userId);
+            return itemExists;
+        }
+
+        progress.RepetitionCount = 0;
+        progress.ErrorCount = 0;
+        progress.EasinessFactor = 2.5;
+        progress.IntervalDays = 0;
+        progress.NextReviewAt = DateTime.UtcNow;
+        progress.LastReviewAt = null;
+        progress.MasteryLevel = 0;
+
+        await _db.VocabularyReviews
+            .Where(review => review.UserId == userId && review.VocabularyItemId == itemId)
+            .ExecuteDeleteAsync();
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<int> ResetAllReviewsAsync(int userId)
+    {
+        var count = await _db.VocabularyReviews
+            .Where(review => review.UserId == userId)
+            .ExecuteDeleteAsync();
+
+        var progresses = await _db.VocabularyProgress
+            .Where(progress => progress.UserId == userId)
+            .ToListAsync();
+        foreach (var progress in progresses)
+        {
+            progress.RepetitionCount = 0;
+            progress.ErrorCount = 0;
+            progress.EasinessFactor = 2.5;
+            progress.IntervalDays = 0;
+            progress.NextReviewAt = DateTime.UtcNow;
+            progress.LastReviewAt = null;
+            progress.MasteryLevel = 0;
+        }
+        await _db.SaveChangesAsync();
+        return count;
+    }
+
     public async Task<int> BulkDeleteItemsAsync(int userId, List<int> itemIds)
     {
         var items = await _db.VocabularyItems

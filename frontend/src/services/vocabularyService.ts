@@ -76,6 +76,21 @@ export function reviewVocabularyItem(id: number, rating: number): Promise<unknow
   });
 }
 
+export function resetVocabularyReview(id: number): Promise<void> {
+  return request<void>(`/vocabulary/items/${id}/reviews/reset`, { method: "POST" });
+}
+
+export function resetAllVocabularyReviews(): Promise<{ deleted: number }> {
+  return request<{ deleted: number }>("/vocabulary/reviews/reset", { method: "POST" });
+}
+
+export function copyVocabularyCategory(sourceCategoryId: number, personalCategoryId: number): Promise<{ copied: number }> {
+  return request<{ copied: number }>("/vocabulary/items/copy-category", {
+    method: "POST",
+    body: JSON.stringify({ sourceCategoryId, personalCategoryId }),
+  });
+}
+
 export function bulkAssignCategories(itemIds: number[], categoryIds: number[]): Promise<void> {
   return request<void>("/vocabulary/items/bulk/categories", {
     method: "POST",

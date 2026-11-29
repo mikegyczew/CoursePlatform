@@ -101,6 +101,14 @@ public class VocabularyProgressDto
     public int MasteryLevel { get; set; }
 }
 
+public class CopyVocabularyCategoryDto
+{
+    [Required]
+    public int SourceCategoryId { get; set; }
+    [Required]
+    public int PersonalCategoryId { get; set; }
+}
+
 public class VocabularyIdsDto
 {
     [Required, MinLength(1)]

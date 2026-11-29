@@ -10,6 +10,9 @@ import {
   getVocabularyItems,
   updateVocabularyItem,
   bulkAssignCategories,
+  copyVocabularyCategory,
+  resetVocabularyReview,
+  resetAllVocabularyReviews,
 } from "../services/vocabularyService";
 
 interface VocabularyPageProps {
@@ -33,6 +36,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   const [bulkCategory, setBulkCategory] = useState<number | "">("");
   const [bulkText, setBulkText] = useState("");
   const [showBulk, setShowBulk] = useState(false);
+  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<VocabularyItem | null>(null);
   const [form, setForm] = useState<CreateVocabularyItem>({ word: "", translation: "", source: "Duolingo" });
 
@@ -89,6 +93,11 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       : Date.parse(right.createdAt) - Date.parse(left.createdAt));
   }, [items, search, categoryFilter, statusFilter, levelFilter, sort, currentTime]);
 
+  const pageSize = 100;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const pagedItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   async function speakKorean(text: string) {
     setError(null);
 
@@ -108,6 +117,33 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nie udało się odtworzyć wymowy.");
     }
+  }
+
+  async function handleResetItem(itemId: number) {
+    if (!window.confirm("Usunąć historię powtórek tego słówka?")) return;
+    await resetVocabularyReview(itemId);
+    setSuccess("Historia powtórek słówka została usunięta.");
+    await load();
+  }
+
+  async function handleResetAll() {
+    if (!window.confirm("Usunąć wszystkie powtórki z profilu?")) return;
+    await resetAllVocabularyReviews();
+    setSuccess("Wszystkie powtórki zostały zresetowane.");
+    await load();
+  }
+
+  async function handleCopyCategory(sourceCategoryId: number) {
+    const targetName = window.prompt("Nazwa lub ID kategorii osobistej", "Moje słownictwo");
+    if (!targetName) return;
+    let target = categories.find((category) => category.name.toLowerCase() === targetName.toLowerCase());
+    if (!target) {
+      target = await createVocabularyCategory(targetName);
+      await load();
+    }
+    const result = await copyVocabularyCategory(sourceCategoryId, target.id);
+    setSuccess(`Dodano do osobistego słownictwa: ${result.copied}.`);
+    await load();
   }
 
   function resetForm() {
@@ -208,6 +244,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
         </div>
         <div className="vocabulary-heading-actions">
           <button type="button" onClick={onStudy}>Rozpocznij naukę</button>
+          <button type="button" onClick={() => void handleResetAll()}>Usuń wszystkie powtórki</button>
           <button type="button" onClick={() => setShowBulk((value) => !value)}>Dodaj wiele słów</button>
         </div>
       </section>
@@ -267,7 +304,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
             <option value="mastered">Opanowane</option>
           </select>
           <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value as typeof levelFilter)}>
-            <option value="all">Wszystkie poziomy</option>
+            <option value="all">Poziom</option>
             <option value="A1">A1</option>
             <option value="A2">A2</option>
             <option value="B1">B1</option>
@@ -278,6 +315,9 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
             <option value="mastery">Po poziomie opanowania</option>
           </select>
           <button type="button" onClick={handleCreateCategory}>Dodaj kategorię</button>
+          {categoryFilter !== "all" && (
+            <button type="button" onClick={() => void handleCopyCategory(Number(categoryFilter))}>Dodaj kategorię do fiszek</button>
+          )}
         </div>
 
         {selected.length > 0 && (
@@ -293,7 +333,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
 
         {loading ? <p className="status">Ładowanie słownictwa...</p> : (
           <div className="vocabulary-list">
-            {filtered.map((item) => (
+            {pagedItems.map((item) => (
               <article className="vocabulary-row" key={item.id}>
                 <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} aria-label={`Zaznacz ${item.word}`} />
                 <div className="vocabulary-word"><strong>{item.word}</strong>{item.romanization && <span>{item.romanization}</span>}</div>
@@ -305,12 +345,27 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
                 <div className="vocabulary-row-actions">
                   <button type="button" onClick={() => void speakKorean(item.word)}>🔊</button>
                   <button type="button" onClick={() => startEdit(item)}>Edytuj</button>
+                  <button type="button" onClick={() => void handleResetItem(item.id)}>Resetuj</button>
                   <button type="button" className="vocabulary-delete" onClick={() => void handleDelete(item.id)}>Usuń</button>
                 </div>
               </article>
             ))}
             {filtered.length === 0 && <p className="status">Brak pasujących słówek.</p>}
           </div>
+        )}
+        {pageCount > 1 && (
+          <nav className="vocabulary-pagination" aria-label="Strony słownictwa">
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => (
+              <button
+                type="button"
+                key={pageNumber}
+                className={pageNumber === safePage ? "active" : undefined}
+                onClick={() => setPage(pageNumber)}
+              >
+                {pageNumber}
+              </button>
+            ))}
+          </nav>
         )}
       </section>
     </main>

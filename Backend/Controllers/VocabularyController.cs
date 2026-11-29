@@ -201,6 +201,34 @@ public class VocabularyController : ControllerBase
         return progress is null ? NotFound() : Ok(progress);
     }
 
+    [HttpPost("items/copy-category")]
+    public async Task<IActionResult> CopyCategory(CopyVocabularyCategoryDto dto)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var copied = await _service.CopyCategoryAsync(userId.Value, dto);
+        return Ok(new { copied });
+    }
+
+    [HttpPost("reviews/reset")]
+    public async Task<IActionResult> ResetAllReviews()
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var deleted = await _service.ResetAllReviewsAsync(userId.Value);
+        return Ok(new { deleted });
+    }
+
+    [HttpPost("items/{itemId:int}/reviews/reset")]
+    public async Task<IActionResult> ResetItemReviews(int itemId)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        return await _service.ResetItemReviewsAsync(userId.Value, itemId)
+            ? NoContent()
+            : NotFound();
+    }
+
     [HttpPost("items/bulk/delete")]
     public async Task<IActionResult> BulkDeleteItems(VocabularyIdsDto dto)
     {
