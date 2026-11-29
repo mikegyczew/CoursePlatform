@@ -209,7 +209,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
         <h3>{editing ? "Edytuj słówko" : "Szybkie dodawanie"}</h3>
         <div className="vocabulary-form-grid">
           <label>Koreańskie słowo<input required value={form.word} onChange={(event) => setForm({ ...form, word: event.target.value })} /></label>
-          <label>Polskie tłumaczenie<input required value={form.translation} onChange={(event) => setForm({ ...form, translation: event.target.value })} /></label>
+          <label>Tłumaczenie (np. angielskie)<input required value={form.translation} onChange={(event) => setForm({ ...form, translation: event.target.value })} /></label>
           <label>Romanizacja<input value={form.romanization ?? ""} onChange={(event) => setForm({ ...form, romanization: event.target.value })} /></label>
           <label>Zdanie po koreańsku<input value={form.exampleSentence ?? ""} onChange={(event) => setForm({ ...form, exampleSentence: event.target.value })} /></label>
         </div>

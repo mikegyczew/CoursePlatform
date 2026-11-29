@@ -47,5 +47,138 @@ public static class DbSeeder
         }
 
         await db.SaveChangesAsync();
+        await SeedDemoKoreanVocabularyAsync(db);
+    }
+
+    private static async Task SeedDemoKoreanVocabularyAsync(CourseDbContext db)
+    {
+        var demoUser = await db.Users
+            .SingleOrDefaultAsync(user => user.Email == "demo@courseplatform.local");
+        if (demoUser is null)
+        {
+            return;
+        }
+
+        var seedRoot = Path.Combine(AppContext.BaseDirectory, "Data", "SeedData");
+        if (!Directory.Exists(seedRoot))
+        {
+            seedRoot = Path.Combine(Directory.GetCurrentDirectory(), "Backend", "Data", "SeedData");
+        }
+
+        var categories = new Dictionary<string, VocabularyCategory>
+        {
+            ["Podstawowe słowa"] = await GetOrCreateCategoryAsync(
+                db,
+                demoUser.Id,
+                "Podstawowe słowa",
+                "Najczęściej używane podstawowe słowa koreańskie z tłumaczeniem angielskim."),
+            ["Podstawowe zwroty"] = await GetOrCreateCategoryAsync(
+                db,
+                demoUser.Id,
+                "Podstawowe zwroty",
+                "Podstawowe zwroty i proste zdania koreańsko-angielskie.")
+        };
+
+        await SeedCsvAsync(
+            db,
+            demoUser.Id,
+            categories["Podstawowe słowa"],
+            Path.Combine(seedRoot, "KoreanBasicWords.csv"));
+
+        await SeedCsvAsync(
+            db,
+            demoUser.Id,
+            categories["Podstawowe zwroty"],
+            Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
+
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<VocabularyCategory> GetOrCreateCategoryAsync(
+        CourseDbContext db,
+        int userId,
+        string name,
+        string description)
+    {
+        var category = await db.VocabularyCategories
+            .SingleOrDefaultAsync(value => value.UserId == userId && value.Name == name);
+        if (category is not null)
+        {
+            return category;
+        }
+
+        category = new VocabularyCategory
+        {
+            UserId = userId,
+            Name = name,
+            Description = description
+        };
+        db.VocabularyCategories.Add(category);
+        await db.SaveChangesAsync();
+        return category;
+    }
+
+    private static async Task SeedCsvAsync(
+        CourseDbContext db,
+        int userId,
+        VocabularyCategory category,
+        string csvPath)
+    {
+        if (!File.Exists(csvPath))
+        {
+            return;
+        }
+
+        var sourceReference = Path.GetFileName(csvPath);
+        var existingWords = await db.VocabularyItems
+            .Where(item => item.UserId == userId && item.SourceReference == sourceReference)
+            .Select(item => item.Word)
+            .ToHashSetAsync();
+
+        using var reader = new StreamReader(csvPath);
+        var header = await reader.ReadLineAsync();
+        if (string.IsNullOrWhiteSpace(header))
+        {
+            return;
+        }
+
+        while (await reader.ReadLineAsync() is { } line)
+        {
+            var separator = line.IndexOf(',');
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var korean = line[..separator].Trim().Trim('"');
+            var english = line[(separator + 1)..].Trim().Trim('"').Replace("\"\"", "\"");
+            if (korean.Length == 0 || english.Length == 0 || existingWords.Contains(korean))
+            {
+                continue;
+            }
+
+            var item = new VocabularyItem
+            {
+                UserId = userId,
+                LanguageCode = "ko",
+                Word = korean,
+                Translation = english,
+                Source = "English-Korean seed",
+                SourceReference = sourceReference
+            };
+            item.ItemCategories.Add(new VocabularyItemCategory
+            {
+                VocabularyItem = item,
+                VocabularyCategory = category
+            });
+            item.Progress = new VocabularyProgress
+            {
+                UserId = userId,
+                NextReviewAt = DateTime.UtcNow
+            };
+
+            db.VocabularyItems.Add(item);
+            existingWords.Add(korean);
+        }
     }
 }
