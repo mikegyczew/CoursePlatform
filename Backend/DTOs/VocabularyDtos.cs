@@ -13,6 +13,7 @@ public class CreateVocabularyItemDto
     [MaxLength(1000)] public string? ExampleSentence { get; set; }
     [MaxLength(1000)] public string? ExampleTranslation { get; set; }
     [MaxLength(2000)] public string? Notes { get; set; }
+    [MaxLength(2)] public string? CefrLevel { get; set; }
     [MaxLength(100)] public string? Source { get; set; }
     [MaxLength(500)] public string? SourceReference { get; set; }
     public List<int> CategoryIds { get; set; } = [];
@@ -80,6 +81,7 @@ public class VocabularyItemDto
     public string? ExampleSentence { get; set; }
     public string? ExampleTranslation { get; set; }
     public string? Notes { get; set; }
+    public string? CefrLevel { get; set; }
     public string? Source { get; set; }
     public string? SourceReference { get; set; }
     public DateTime CreatedAt { get; set; }

@@ -126,6 +126,7 @@ public class VocabularyService
             ExampleSentence = Clean(dto.ExampleSentence),
             ExampleTranslation = Clean(dto.ExampleTranslation),
             Notes = Clean(dto.Notes),
+            CefrLevel = NormalizeCefrLevel(dto.CefrLevel),
             Source = Clean(dto.Source),
             SourceReference = Clean(dto.SourceReference)
         };
@@ -169,6 +170,7 @@ public class VocabularyService
         item.ExampleSentence = Clean(dto.ExampleSentence);
         item.ExampleTranslation = Clean(dto.ExampleTranslation);
         item.Notes = Clean(dto.Notes);
+        item.CefrLevel = NormalizeCefrLevel(dto.CefrLevel);
         item.Source = Clean(dto.Source);
         item.SourceReference = Clean(dto.SourceReference);
         item.UpdatedAt = DateTime.UtcNow;
@@ -333,6 +335,7 @@ public class VocabularyService
             ExampleSentence = item.ExampleSentence,
             ExampleTranslation = item.ExampleTranslation,
             Notes = item.Notes,
+            CefrLevel = item.CefrLevel,
             Source = item.Source,
             SourceReference = item.SourceReference,
             CreatedAt = item.CreatedAt,
@@ -355,6 +358,16 @@ public class VocabularyService
                     LastReviewAt = item.Progress.LastReviewAt,
                     MasteryLevel = item.Progress.MasteryLevel
                 }
+        };
+    }
+
+    private static string? NormalizeCefrLevel(string? level)
+    {
+        if (string.IsNullOrWhiteSpace(level)) return null;
+        return level.Trim().ToUpperInvariant() switch
+        {
+            "A1" or "A2" or "B1" or "B2" => level.Trim().ToUpperInvariant(),
+            _ => null
         };
     }
 

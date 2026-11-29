@@ -13,6 +13,7 @@ public class VocabularyItem
     public string? ExampleSentence { get; set; }
     public string? ExampleTranslation { get; set; }
     public string? Notes { get; set; }
+    public string? CefrLevel { get; set; }
     public string? Source { get; set; }
     public string? SourceReference { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

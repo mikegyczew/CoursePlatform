@@ -1914,8 +1914,13 @@ body {
   gap: 0.4rem;
 }
 
-.vocabulary-delete {
-  color: #ffb5b5 !important;
+.vocabulary-tags .vocabulary-level {
+  background: #315d40;
+  color: #bcf2c9;
+  font-weight: 700;
+}
+
+.vocabulary-delete {  color: #ffb5b5 !important;
 }
 
 .status.success {
@@ -1969,6 +1974,11 @@ body {
 :root[data-theme="light"] .vocabulary-tags span {
   color: #0878aa;
   background: #eaf7fc;
+}
+
+:root[data-theme="light"] .vocabulary-tags .vocabulary-level {
+  color: #17663b;
+  background: #effbf3;
 }
 
   .vocabulary-heading-actions {

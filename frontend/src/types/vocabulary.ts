@@ -24,6 +24,7 @@ export interface VocabularyItem {
   exampleSentence: string | null;
   exampleTranslation: string | null;
   notes: string | null;
+  cefrLevel: string | null;
   source: string | null;
   sourceReference: string | null;
   createdAt: string;
@@ -40,6 +41,7 @@ export interface CreateVocabularyItem {
   exampleSentence?: string;
   exampleTranslation?: string;
   notes?: string;
+  cefrLevel?: string;
   source?: string;
   sourceReference?: string;
   categoryIds?: number[];

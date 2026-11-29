@@ -27,6 +27,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   const [categoryFilter, setCategoryFilter] = useState<number | "all">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "new" | "due" | "mastered">("all");
   const [sort, setSort] = useState<"newest" | "mastery">("newest");
+  const [levelFilter, setLevelFilter] = useState<"all" | "A1" | "A2" | "B1" | "B2">("all");
   const [selected, setSelected] = useState<number[]>([]);
   const [bulkCategory, setBulkCategory] = useState<number | "">("");
   const [bulkText, setBulkText] = useState("");
@@ -74,17 +75,18 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     const filteredItems = items.filter((item) => {
       const matchesSearch = !query || item.word.toLowerCase().includes(query) || item.translation.toLowerCase().includes(query);
       const matchesCategory = categoryFilter === "all" || item.categories.some((category) => category.id === categoryFilter);
+      const matchesLevel = levelFilter === "all" || item.cefrLevel === levelFilter;
       const matchesStatus = statusFilter === "all"
         || (statusFilter === "new" && item.progress.repetitionCount === 0)
         || (statusFilter === "due" && Date.parse(item.progress.nextReviewAt) <= now)
         || (statusFilter === "mastered" && item.progress.masteryLevel >= 4);
-      return matchesSearch && matchesCategory && matchesStatus;
+      return matchesSearch && matchesCategory && matchesStatus && matchesLevel;
     });
 
     return [...filteredItems].sort((left, right) => sort === "mastery"
       ? right.progress.masteryLevel - left.progress.masteryLevel
       : Date.parse(right.createdAt) - Date.parse(left.createdAt));
-  }, [items, search, categoryFilter, statusFilter, sort, currentTime]);
+  }, [items, search, categoryFilter, statusFilter, levelFilter, sort, currentTime]);
 
   function resetForm() {
     setForm({ word: "", translation: "", source: "Duolingo" });
@@ -163,6 +165,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       notes: item.notes ?? "",
       source: item.source ?? "",
       sourceReference: item.sourceReference ?? "",
+      cefrLevel: item.cefrLevel ?? undefined,
       categoryIds: item.categories.map((category) => category.id),
     });
   }
@@ -211,6 +214,15 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
           <label>Koreańskie słowo<input required value={form.word} onChange={(event) => setForm({ ...form, word: event.target.value })} /></label>
           <label>Tłumaczenie (np. angielskie)<input required value={form.translation} onChange={(event) => setForm({ ...form, translation: event.target.value })} /></label>
           <label>Romanizacja<input value={form.romanization ?? ""} onChange={(event) => setForm({ ...form, romanization: event.target.value })} /></label>
+          <label>Poziom CEFR
+            <select value={form.cefrLevel ?? ""} onChange={(event) => setForm({ ...form, cefrLevel: event.target.value || undefined })}>
+              <option value="">Nie ustawiono</option>
+              <option value="A1">A1 — początkujący</option>
+              <option value="A2">A2 — podstawowy</option>
+              <option value="B1">B1 — średniozaawansowany</option>
+              <option value="B2">B2 — wyższy średniozaawansowany</option>
+            </select>
+          </label>
           <label>Zdanie po koreańsku<input value={form.exampleSentence ?? ""} onChange={(event) => setForm({ ...form, exampleSentence: event.target.value })} /></label>
         </div>
         <div className="vocabulary-form-actions">
@@ -231,6 +243,13 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
             <option value="new">Nowe</option>
             <option value="due">Do powtórki</option>
             <option value="mastered">Opanowane</option>
+          </select>
+          <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value as typeof levelFilter)}>
+            <option value="all">Wszystkie poziomy</option>
+            <option value="A1">A1</option>
+            <option value="A2">A2</option>
+            <option value="B1">B1</option>
+            <option value="B2">B2</option>
           </select>
           <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
             <option value="newest">Najnowsze</option>
@@ -257,7 +276,10 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
                 <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} aria-label={`Zaznacz ${item.word}`} />
                 <div className="vocabulary-word"><strong>{item.word}</strong>{item.romanization && <span>{item.romanization}</span>}</div>
                 <div className="vocabulary-translation">{item.translation}</div>
-                <div className="vocabulary-tags">{item.categories.map((category) => <span key={category.id}>{category.name}</span>)}</div>
+                <div className="vocabulary-tags">
+                  {item.cefrLevel && <span className="vocabulary-level">{item.cefrLevel}</span>}
+                  {item.categories.map((category) => <span key={category.id}>{category.name}</span>)}
+                </div>
                 <div className="vocabulary-row-actions">
                   <button type="button" onClick={() => startEdit(item)}>Edytuj</button>
                   <button type="button" className="vocabulary-delete" onClick={() => void handleDelete(item.id)}>Usuń</button>
