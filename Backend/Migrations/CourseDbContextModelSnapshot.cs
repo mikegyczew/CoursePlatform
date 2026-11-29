@@ -403,8 +403,7 @@ namespace Backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "Word")
-                        .IsUnique();
+                    b.HasIndex("UserId", "Word");
 
                     b.ToTable("VocabularyItems");
                 });

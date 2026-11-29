@@ -104,8 +104,15 @@ public class VocabularyService
         var normalizedTranslation = Normalize(dto.Translation);
         if (string.IsNullOrEmpty(normalizedWord) || string.IsNullOrEmpty(normalizedTranslation)) return null;
 
-        var duplicate = await _db.VocabularyItems.AnyAsync(item =>
-            item.UserId == userId && item.Word.ToLower() == normalizedWord.ToLower());
+        var duplicate = await _db.VocabularyItems
+            .Where(item =>
+                item.UserId == userId &&
+                item.Word.ToLower() == normalizedWord.ToLower())
+            .Where(item =>
+                dto.CategoryIds.Count == 0
+                || item.ItemCategories.Any(link =>
+                    dto.CategoryIds.Contains(link.VocabularyCategoryId)))
+            .AnyAsync();
         if (duplicate) return null;
 
         var item = new VocabularyItem

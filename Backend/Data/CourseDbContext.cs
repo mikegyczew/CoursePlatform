@@ -137,8 +137,7 @@ public class CourseDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<VocabularyItem>()
-            .HasIndex(item => new { item.UserId, item.Word })
-            .IsUnique();
+            .HasIndex(item => new { item.UserId, item.Word });
 
         modelBuilder.Entity<VocabularyItem>()
             .HasOne(item => item.User)

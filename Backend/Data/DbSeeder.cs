@@ -95,6 +95,17 @@ public static class DbSeeder
 
     public static async Task SeedUserKoreanVocabularyAsync(CourseDbContext db, int userId)
     {
+        var existingPhraseItems = await db.VocabularyItems
+            .Where(item =>
+                item.UserId == userId &&
+                item.SourceReference == "KoreanBasicPhrases.csv")
+            .ToListAsync();
+        if (existingPhraseItems.Count > 0)
+        {
+            db.VocabularyItems.RemoveRange(existingPhraseItems);
+            await db.SaveChangesAsync();
+        }
+
         var seedRoot = Path.Combine(AppContext.BaseDirectory, "Data", "SeedData");
         if (!Directory.Exists(seedRoot))
         {
@@ -128,6 +139,42 @@ public static class DbSeeder
             categories["Podstawowe zwroty"],
             Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
         await db.SaveChangesAsync();
+    }
+
+    private static List<string> ParseCsvLine(string line)
+    {
+        var fields = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var inQuotes = false;
+
+        for (var index = 0; index < line.Length; index++)
+        {
+            var character = line[index];
+            if (character == '"')
+            {
+                if (inQuotes && index + 1 < line.Length && line[index + 1] == '"')
+                {
+                    current.Append('"');
+                    index++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+            }
+            else if (character == ',' && !inQuotes)
+            {
+                fields.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(character);
+            }
+        }
+
+        fields.Add(current.ToString());
+        return fields;
     }
 
     private static async Task<VocabularyCategory> GetOrCreateCategoryAsync(
@@ -167,7 +214,7 @@ public static class DbSeeder
 
         var sourceReference = Path.GetFileName(csvPath);
         var existingWords = await db.VocabularyItems
-            .Where(item => item.UserId == userId)
+            .Where(item => item.UserId == userId && item.SourceReference == sourceReference)
             .Select(item => item.Word)
             .ToHashSetAsync();
 
@@ -180,14 +227,14 @@ public static class DbSeeder
 
         while (await reader.ReadLineAsync() is { } line)
         {
-            var separator = line.IndexOf(',');
-            if (separator <= 0)
+            var fields = ParseCsvLine(line);
+            if (fields.Count < 2)
             {
                 continue;
             }
 
-            var korean = line[..separator].Trim().Trim('"');
-            var english = line[(separator + 1)..].Trim().Trim('"').Replace("\"\"", "\"");
+            var korean = fields[0].Trim();
+            var english = fields[1].Trim();
             if (korean.Length == 0 || english.Length == 0 || existingWords.Contains(korean))
             {
                 continue;
