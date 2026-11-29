@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { VocabularyItem } from "../types/vocabulary";
-import { getDueVocabularyItems, reviewVocabularyItem } from "../services/vocabularyService";
+import { getStudyVocabularyItems, reviewVocabularyItem } from "../services/vocabularyService";
 import { getAuthToken } from "../services/authService";
 
 interface VocabularyStudyPageProps {
@@ -9,17 +9,28 @@ interface VocabularyStudyPageProps {
 
 export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
   const [cards, setCards] = useState<VocabularyItem[]>([]);
-  const [index, setIndex] = useState(0);
+  const [totalCards, setTotalCards] = useState(0);
+  const [easyCount, setEasyCount] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [level, setLevel] = useState<"A1" | "A2" | "B1" | "B2">("A1");
 
   useEffect(() => {
-    void getDueVocabularyItems(level)
-      .then(setCards)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Nie udało się pobrać fiszek."))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    void getStudyVocabularyItems(level)
+      .then((loadedCards) => {
+        if (cancelled) return;
+        setCards(loadedCards);
+        setTotalCards(loadedCards.length);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Nie udało się pobrać fiszek.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, [level]);
 
   async function speakKorean(text: string) {
@@ -55,41 +66,40 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
     }
   }
 
-  useEffect(() => {
-    return () => {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, [index]);
-
   function handleLevelChange(nextLevel: "A1" | "A2" | "B1" | "B2") {
     setLevel(nextLevel);
     setLoading(true);
-    setIndex(0);
     setRevealed(false);
+    setCards([]);
+    setTotalCards(0);
+    setEasyCount(0);
+    setError(null);
   }
 
-  async function handleRating(rating: number) {
-    const card = cards[index];
+  function handleRating(rating: number) {
+    const card = cards[0];
     if (!card) return;
-    try {
-      await reviewVocabularyItem(card.id, rating);
-      setIndex((current) => current + 1);
-      setRevealed(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Nie udało się zapisać odpowiedzi.");
-    }
+    const remaining = cards.slice(1);
+    setCards(rating === 3 ? remaining : [...remaining, card]);
+    if (rating === 3) setEasyCount((count) => count + 1);
+    setRevealed(false);
+    setError(null);
+
+    void reviewVocabularyItem(card.id, rating).catch((err: unknown) => {
+      setCards((current) => [card, ...current]);
+      if (rating === 3) setEasyCount((count) => Math.max(0, count - 1));
+      setError(err instanceof Error ? err.message : "Nie udało się zapisać odpowiedzi. Słówko wróciło do powtórki.");
+    });
   }
 
   if (loading) return <main className="container vocabulary-page"><p className="status">Ładowanie fiszek...</p></main>;
-  const card = cards[index];
+  const card = cards[0];
 
   return (
     <main className="container vocabulary-page">
       <button className="back-button" type="button" onClick={onBack}>← Powrót do słownictwa</button>
       <section className="vocabulary-heading">
-        <div><p className="vocabulary-kicker">Powtórka</p><h2>Koreański → Polski</h2></div>
+        <div><p className="vocabulary-kicker">Powtórka</p><h2>Koreański → Angielski</h2></div>
         <div className="vocabulary-study-controls">
           <label>
             Poziom
@@ -100,14 +110,16 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
               <option value="B2">B2</option>
             </select>
           </label>
-          {cards.length > 0 && <span>{Math.min(index + 1, cards.length)} / {cards.length}</span>}
+          {totalCards > 0 && <span>Easy: {easyCount} / {totalCards}</span>}
         </div>
       </section>
       {error && <p className="status error">{error}</p>}
       {!card ? (
         <section className="vocabulary-panel vocabulary-study-complete">
-          <h3>To wszystko na dziś</h3>
-          <p>Nie ma więcej słówek do powtórki.</p>
+          <h3>{totalCards === 0 ? "Brak słówek na tym poziomie" : "Wszystkie słówka oznaczone jako Easy"}</h3>
+          <p>{totalCards === 0
+            ? "Wybierz inny poziom albo dodaj słówka w bibliotece."
+            : `Gotowe: ${easyCount} / ${totalCards}. Każde słówko z tego poziomu zostało ocenione jako Easy.`}</p>
           <button type="button" onClick={onBack}>Wróć do słownictwa</button>
         </section>
       ) : (
@@ -143,10 +155,10 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
             </button>
           ) : (
             <div className="vocabulary-rating-actions">
-              <button type="button" onClick={() => void handleRating(0)}>Again</button>
-              <button type="button" onClick={() => void handleRating(1)}>Hard</button>
-              <button type="button" onClick={() => void handleRating(2)}>Good</button>
-              <button type="button" onClick={() => void handleRating(3)}>Easy</button>
+              <button type="button" onClick={() => handleRating(0)}>Again</button>
+              <button type="button" onClick={() => handleRating(1)}>Hard</button>
+              <button type="button" onClick={() => handleRating(2)}>Good</button>
+              <button type="button" onClick={() => handleRating(3)}>Easy</button>
             </div>
           )}
         </section>

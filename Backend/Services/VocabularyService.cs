@@ -76,14 +76,129 @@ public class VocabularyService
         return true;
     }
 
-    public async Task<List<VocabularyItemDto>> GetItemsAsync(int userId)
+    public async Task<VocabularyItemsPageDto> GetItemsPageAsync(
+        int userId,
+        int page,
+        int pageSize,
+        string? search,
+        int? categoryId,
+        string? status,
+        string? level,
+        string? sort)
+    {
+        var userItems = _db.VocabularyItems
+            .AsNoTracking()
+            .Where(item => item.UserId == userId);
+        var now = DateTime.UtcNow;
+
+        var summary = await userItems
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                TotalItems = group.Count(),
+                DueItems = group.Count(item =>
+                    item.Progress == null || item.Progress.NextReviewAt <= now),
+                NewItems = group.Count(item =>
+                    item.Progress == null || item.Progress.RepetitionCount == 0),
+                MasteredItems = group.Count(item =>
+                    item.Progress != null && item.Progress.MasteryLevel >= 4)
+            })
+            .SingleOrDefaultAsync();
+
+        var filteredItems = userItems;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var query = search.Trim().ToLowerInvariant();
+            filteredItems = filteredItems.Where(item =>
+                item.Word.ToLower().Contains(query) ||
+                item.Translation.ToLower().Contains(query));
+        }
+
+        if (categoryId is not null)
+        {
+            filteredItems = filteredItems.Where(item =>
+                item.ItemCategories.Any(link => link.VocabularyCategoryId == categoryId));
+        }
+
+        if (level is "A1" or "A2" or "B1" or "B2")
+        {
+            filteredItems = filteredItems.Where(item => item.CefrLevel == level);
+        }
+
+        filteredItems = status switch
+        {
+            "new" => filteredItems.Where(item =>
+                item.Progress == null || item.Progress.RepetitionCount == 0),
+            "due" => filteredItems.Where(item =>
+                item.Progress == null || item.Progress.NextReviewAt <= now),
+            "mastered" => filteredItems.Where(item =>
+                item.Progress != null && item.Progress.MasteryLevel >= 4),
+            _ => filteredItems
+        };
+
+        var totalCount = await filteredItems.CountAsync();
+        var pageCount = Math.Max(1, (int)Math.Ceiling(totalCount / (double)Math.Clamp(pageSize, 1, 100)));
+        page = Math.Clamp(page, 1, pageCount);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var orderedItems = sort == "mastery"
+            ? filteredItems
+                .OrderByDescending(item => item.Progress == null ? 0 : item.Progress.MasteryLevel)
+                .ThenByDescending(item => item.CreatedAt)
+            : filteredItems.OrderByDescending(item => item.CreatedAt);
+
+        var items = await orderedItems
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Include(item => item.ItemCategories).ThenInclude(link => link.VocabularyCategory)
+            .Include(item => item.Progress)
+            .Select(item => MapItem(item))
+            .ToListAsync();
+
+        return new VocabularyItemsPageDto
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalItems = summary?.TotalItems ?? 0,
+            DueItems = summary?.DueItems ?? 0,
+            NewItems = summary?.NewItems ?? 0,
+            MasteredItems = summary?.MasteredItems ?? 0
+        };
+    }
+
+    public async Task<List<VocabularyItemDto>> GetStudyItemsAsync(int userId, string level)
     {
         return await _db.VocabularyItems
             .AsNoTracking()
-            .Where(item => item.UserId == userId)
+            .Where(item => item.UserId == userId && item.CefrLevel == level)
             .Include(item => item.ItemCategories).ThenInclude(link => link.VocabularyCategory)
             .Include(item => item.Progress)
-            .OrderByDescending(item => item.CreatedAt)
+            .OrderBy(item => item.Progress == null ? DateTime.MinValue : item.Progress.NextReviewAt)
+            .ThenBy(item => item.Id)
+            .Select(item => MapItem(item))
+            .ToListAsync();
+    }
+
+    public async Task<List<VocabularyItemDto>> GetDueItemsAsync(int userId, string? level)
+    {
+        var now = DateTime.UtcNow;
+        var query = _db.VocabularyItems
+            .AsNoTracking()
+            .Where(item => item.UserId == userId &&
+                (item.Progress == null || item.Progress.NextReviewAt <= now));
+
+        if (level is "A1" or "A2" or "B1" or "B2")
+        {
+            query = query.Where(item => item.CefrLevel == level);
+        }
+
+        return await query
+            .Include(item => item.ItemCategories).ThenInclude(link => link.VocabularyCategory)
+            .Include(item => item.Progress)
+            .OrderBy(item => item.Progress == null ? DateTime.MinValue : item.Progress.NextReviewAt)
+            .ThenBy(item => item.Id)
             .Select(item => MapItem(item))
             .ToListAsync();
     }

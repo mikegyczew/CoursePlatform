@@ -33,6 +33,17 @@ export interface VocabularyItem {
   progress: VocabularyProgress;
 }
 
+export interface VocabularyItemsPage {
+  items: VocabularyItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalItems: number;
+  dueItems: number;
+  newItems: number;
+  masteredItems: number;
+}
+
 export interface CreateVocabularyItem {
   word: string;
   translation: string;

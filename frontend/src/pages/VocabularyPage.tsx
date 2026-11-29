@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { CreateVocabularyItem, VocabularyItem } from "../types/vocabulary";
+import { useEffect, useState, type FormEvent } from "react";
+import type { CreateVocabularyItem, VocabularyItem, VocabularyItemsPage } from "../types/vocabulary";
 import { getAuthToken } from "../services/authService";
 import {
   createVocabularyCategory,
@@ -22,9 +22,10 @@ interface VocabularyPageProps {
 
 export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   const [items, setItems] = useState<VocabularyItem[]>([]);
+  const [pageData, setPageData] = useState<VocabularyItemsPage | null>(null);
   const [categories, setCategories] = useState<{ id: number; name: string; description: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentTime] = useState(() => Date.now());
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -40,30 +41,22 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   const [editing, setEditing] = useState<VocabularyItem | null>(null);
   const [form, setForm] = useState<CreateVocabularyItem>({ word: "", translation: "", source: "Duolingo" });
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const [loadedItems, loadedCategories] = await Promise.all([
-        getVocabularyItems(),
-        getVocabularyCategories(),
-      ]);
-      setItems(loadedItems);
-      setCategories(loadedCategories);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Nie udało się pobrać słownictwa.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([getVocabularyItems(), getVocabularyCategories()])
-      .then(([loadedItems, loadedCategories]) => {
+    void getVocabularyItems({
+      page,
+      pageSize: 100,
+      search: search.trim() || undefined,
+      categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+      status: statusFilter === "all" ? undefined : statusFilter,
+      level: levelFilter === "all" ? undefined : levelFilter,
+      sort,
+    })
+      .then((response) => {
         if (cancelled) return;
-        setItems(loadedItems);
-        setCategories(loadedCategories);
+        setItems(response.items);
+        setPageData(response);
+        if (response.page !== page) setPage(response.page);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -72,31 +65,29 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
         setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [page, search, categoryFilter, statusFilter, levelFilter, sort, refreshVersion]);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const now = currentTime;
-    const filteredItems = items.filter((item) => {
-      const matchesSearch = !query || item.word.toLowerCase().includes(query) || item.translation.toLowerCase().includes(query);
-      const matchesCategory = categoryFilter === "all" || item.categories.some((category) => category.id === categoryFilter);
-      const matchesLevel = levelFilter === "all" || item.cefrLevel === levelFilter;
-      const matchesStatus = statusFilter === "all"
-        || (statusFilter === "new" && item.progress.repetitionCount === 0)
-        || (statusFilter === "due" && Date.parse(item.progress.nextReviewAt) <= now)
-        || (statusFilter === "mastered" && item.progress.masteryLevel >= 4);
-      return matchesSearch && matchesCategory && matchesStatus && matchesLevel;
-    });
+  useEffect(() => {
+    let cancelled = false;
+    void getVocabularyCategories()
+      .then((loadedCategories) => {
+        if (!cancelled) setCategories(loadedCategories);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Nie udało się pobrać kategorii.");
+      });
+    return () => { cancelled = true; };
+  }, [refreshVersion]);
 
-    return [...filteredItems].sort((left, right) => sort === "mastery"
-      ? right.progress.masteryLevel - left.progress.masteryLevel
-      : Date.parse(right.createdAt) - Date.parse(left.createdAt));
-  }, [items, search, categoryFilter, statusFilter, levelFilter, sort, currentTime]);
+  function refreshList() {
+    setLoading(true);
+    setError(null);
+    setRefreshVersion((version) => version + 1);
+  }
 
   const pageSize = 100;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil((pageData?.totalCount ?? 0) / pageSize));
   const safePage = Math.min(page, pageCount);
-  const pagedItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   async function speakKorean(text: string) {
     setError(null);
@@ -123,14 +114,14 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     if (!window.confirm("Usunąć historię powtórek tego słówka?")) return;
     await resetVocabularyReview(itemId);
     setSuccess("Historia powtórek słówka została usunięta.");
-    await load();
+    refreshList();
   }
 
   async function handleResetAll() {
     if (!window.confirm("Usunąć wszystkie powtórki z profilu?")) return;
     await resetAllVocabularyReviews();
     setSuccess("Wszystkie powtórki zostały zresetowane.");
-    await load();
+    refreshList();
   }
 
   async function handleCopyCategory(sourceCategoryId: number) {
@@ -139,11 +130,10 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     let target = categories.find((category) => category.name.toLowerCase() === targetName.toLowerCase());
     if (!target) {
       target = await createVocabularyCategory(targetName);
-      await load();
     }
     const result = await copyVocabularyCategory(sourceCategoryId, target.id);
     setSuccess(`Dodano do osobistego słownictwa: ${result.copied}.`);
-    await load();
+    refreshList();
   }
 
   function resetForm() {
@@ -161,7 +151,8 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       } else {
         await createVocabularyItem(form);
       }
-      await load();
+      setPage(1);
+      refreshList();
       resetForm();
       setSuccess(editing ? "Zapisano zmiany." : "Dodano słówko i możesz od razu dodać kolejne.");
     } catch (err) {
@@ -186,7 +177,8 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       setBulkText("");
       setShowBulk(false);
       setSuccess(`Dodano fiszki: ${parsed.length}.`);
-      await load();
+      setPage(1);
+      refreshList();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nie udało się dodać wielu słówek.");
     }
@@ -197,7 +189,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     if (!name) return;
     try {
       await createVocabularyCategory(name);
-      await load();
+      refreshList();
       setSuccess("Dodano kategorię.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nie udało się utworzyć kategorii.");
@@ -208,7 +200,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
     if (!bulkCategory || selected.length === 0) return;
     await bulkAssignCategories(selected, [Number(bulkCategory)]);
     setSelected([]);
-    await load();
+    refreshList();
   }
 
   function startEdit(item: VocabularyItem) {
@@ -231,7 +223,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   async function handleDelete(itemId: number) {
     if (!window.confirm("Usunąć tę fiszkę?")) return;
     await deleteVocabularyItem(itemId);
-    await load();
+    refreshList();
   }
 
   return (
@@ -239,8 +231,8 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       <button className="back-button" type="button" onClick={onBack}>← Powrót do kursów</button>
       <section className="vocabulary-heading">
         <div>
-          <p className="vocabulary-kicker">Korean – Personal Vocabulary</p>
-          <h2>Moje słownictwo</h2>
+          <p className="vocabulary-kicker">Korean Vocabulary</p>
+          <h2>All words</h2>
         </div>
         <div className="vocabulary-heading-actions">
           <button type="button" onClick={onStudy}>Rozpocznij naukę</button>
@@ -253,10 +245,10 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       {success && <p className="status success">{success}</p>}
 
       <section className="vocabulary-dashboard">
-        <article><strong>{items.length}</strong><span>Wszystkie słówka</span></article>
-        <article><strong>{items.filter((item) => item.progress.nextReviewAt <= new Date().toISOString()).length}</strong><span>Do powtórki</span></article>
-        <article><strong>{items.filter((item) => item.progress.repetitionCount === 0).length}</strong><span>Nowe</span></article>
-        <article><strong>{items.filter((item) => item.progress.masteryLevel >= 4).length}</strong><span>Opanowane</span></article>
+        <article><strong>{pageData?.totalItems ?? 0}</strong><span>Wszystkie słówka</span></article>
+        <article><strong>{pageData?.dueItems ?? 0}</strong><span>Do powtórki</span></article>
+        <article><strong>{pageData?.newItems ?? 0}</strong><span>Nowe</span></article>
+        <article><strong>{pageData?.masteredItems ?? 0}</strong><span>Opanowane</span></article>
       </section>
 
       {showBulk && (
@@ -292,25 +284,25 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
 
       <section className="vocabulary-panel">
         <div className="vocabulary-toolbar">
-          <input aria-label="Szukaj" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Szukaj po koreańskim lub polskim" />
-          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value === "all" ? "all" : Number(event.target.value))}>
+          <input aria-label="Szukaj" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); setLoading(true); setError(null); }} placeholder="Szukaj po koreańskim lub polskim" />
+          <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value === "all" ? "all" : Number(event.target.value)); setPage(1); setLoading(true); setError(null); }}>
             <option value="all">Wszystkie kategorie</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
+          <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as typeof statusFilter); setPage(1); setLoading(true); setError(null); }}>
             <option value="all">Wszystkie statusy</option>
             <option value="new">Nowe</option>
             <option value="due">Do powtórki</option>
             <option value="mastered">Opanowane</option>
           </select>
-          <select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value as typeof levelFilter)}>
-            <option value="all">Poziom</option>
+          <select value={levelFilter} onChange={(event) => { setLevelFilter(event.target.value as typeof levelFilter); setPage(1); setLoading(true); setError(null); }}>
+            <option value="all">Poziomy</option>
             <option value="A1">A1</option>
             <option value="A2">A2</option>
             <option value="B1">B1</option>
             <option value="B2">B2</option>
           </select>
-          <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+          <select value={sort} onChange={(event) => { setSort(event.target.value as typeof sort); setPage(1); setLoading(true); setError(null); }}>
             <option value="newest">Najnowsze</option>
             <option value="mastery">Po poziomie opanowania</option>
           </select>
@@ -333,7 +325,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
 
         {loading ? <p className="status">Ładowanie słownictwa...</p> : (
           <div className="vocabulary-list">
-            {pagedItems.map((item) => (
+            {items.map((item) => (
               <article className="vocabulary-row" key={item.id}>
                 <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} aria-label={`Zaznacz ${item.word}`} />
                 <div className="vocabulary-word"><strong>{item.word}</strong>{item.romanization && <span>{item.romanization}</span>}</div>
@@ -350,7 +342,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
                 </div>
               </article>
             ))}
-            {filtered.length === 0 && <p className="status">Brak pasujących słówek.</p>}
+            {pageData?.totalCount === 0 && <p className="status">Brak pasujących słówek.</p>}
           </div>
         )}
         {pageCount > 1 && (
@@ -360,7 +352,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
                 type="button"
                 key={pageNumber}
                 className={pageNumber === safePage ? "active" : undefined}
-                onClick={() => setPage(pageNumber)}
+                onClick={() => { setPage(pageNumber); setLoading(true); setError(null); }}
               >
                 {pageNumber}
               </button>

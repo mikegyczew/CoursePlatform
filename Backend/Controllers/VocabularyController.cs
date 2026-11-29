@@ -126,10 +126,35 @@ public class VocabularyController : ControllerBase
     }
 
     [HttpGet("items")]
-    public async Task<ActionResult<List<VocabularyItemDto>>> GetItems()
+    public async Task<ActionResult<VocabularyItemsPageDto>> GetItems(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 100,
+        [FromQuery] string? search = null,
+        [FromQuery] int? categoryId = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? level = null,
+        [FromQuery] string? sort = null)
     {
         var userId = GetUserId();
-        return userId is null ? Unauthorized() : Ok(await _service.GetItemsAsync(userId.Value));
+        if (userId is null) return Unauthorized();
+        if (page < 1 || pageSize < 1 || categoryId is < 1) return BadRequest();
+
+        var normalizedStatus = status?.Trim().ToLowerInvariant();
+        if (normalizedStatus is not (null or "" or "new" or "due" or "mastered"))
+        {
+            return BadRequest("Nieprawidłowy filtr statusu.");
+        }
+
+        var normalizedLevel = level?.Trim().ToUpperInvariant();
+        return Ok(await _service.GetItemsPageAsync(
+            userId.Value,
+            page,
+            pageSize,
+            search,
+            categoryId,
+            normalizedStatus,
+            normalizedLevel,
+            sort?.Trim().ToLowerInvariant()));
     }
 
     [HttpGet("items/{itemId:int}")]
@@ -181,15 +206,21 @@ public class VocabularyController : ControllerBase
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var items = await _service.GetItemsAsync(userId.Value);
-        var now = DateTime.UtcNow;
         var normalizedLevel = level?.Trim().ToUpperInvariant();
-        var dueItems = items.Where(item => item.Progress.NextReviewAt <= now);
-        if (normalizedLevel is "A1" or "A2" or "B1" or "B2")
+        return Ok(await _service.GetDueItemsAsync(userId.Value, normalizedLevel));
+    }
+
+    [HttpGet("study")]
+    public async Task<ActionResult<List<VocabularyItemDto>>> GetStudyItems([FromQuery] string level = "A1")
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var normalizedLevel = level.Trim().ToUpperInvariant();
+        if (normalizedLevel is not ("A1" or "A2" or "B1" or "B2"))
         {
-            dueItems = dueItems.Where(item => item.CefrLevel == normalizedLevel);
+            return BadRequest("Nieprawidłowy poziom CEFR.");
         }
-        return Ok(dueItems.ToList());
+        return Ok(await _service.GetStudyItemsAsync(userId.Value, normalizedLevel));
     }
 
     [HttpPost("items/{itemId:int}/review")]

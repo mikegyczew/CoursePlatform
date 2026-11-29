@@ -90,6 +90,18 @@ public class VocabularyItemDto
     public VocabularyProgressDto Progress { get; set; } = new();
 }
 
+public class VocabularyItemsPageDto
+{
+    public List<VocabularyItemDto> Items { get; set; } = [];
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalCount { get; set; }
+    public int TotalItems { get; set; }
+    public int DueItems { get; set; }
+    public int NewItems { get; set; }
+    public int MasteredItems { get; set; }
+}
+
 public class VocabularyProgressDto
 {
     public int RepetitionCount { get; set; }

@@ -1,5 +1,5 @@
 import { getAuthToken, handleUnauthorized } from "./authService";
-import type { CreateVocabularyItem, VocabularyCategory, VocabularyItem } from "../types/vocabulary";
+import type { CreateVocabularyItem, VocabularyCategory, VocabularyItem, VocabularyItemsPage } from "../types/vocabulary";
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").trim();
 const API_URL = API_BASE ? `${API_BASE.replace(/\/$/, "")}/api` : "/api";
@@ -24,8 +24,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return response.json();
 }
 
-export function getVocabularyItems(): Promise<VocabularyItem[]> {
-  return request<VocabularyItem[]>("/vocabulary/items");
+export interface VocabularyItemsQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  categoryId?: number;
+  status?: "new" | "due" | "mastered";
+  level?: "A1" | "A2" | "B1" | "B2";
+  sort?: "newest" | "mastery";
+}
+
+export function getVocabularyItems(query: VocabularyItemsQuery): Promise<VocabularyItemsPage> {
+  const params = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  });
+  return request<VocabularyItemsPage>(`/vocabulary/items?${params.toString()}`);
 }
 
 export function getVocabularyCategories(): Promise<VocabularyCategory[]> {
@@ -67,6 +81,10 @@ export function deleteVocabularyItem(id: number): Promise<void> {
 export function getDueVocabularyItems(level?: "A1" | "A2" | "B1" | "B2"): Promise<VocabularyItem[]> {
   const query = level ? `?level=${encodeURIComponent(level)}` : "";
   return request<VocabularyItem[]>(`/vocabulary/due${query}`);
+}
+
+export function getStudyVocabularyItems(level: "A1" | "A2" | "B1" | "B2"): Promise<VocabularyItem[]> {
+  return request<VocabularyItem[]>(`/vocabulary/study?level=${encodeURIComponent(level)}`);
 }
 
 export function reviewVocabularyItem(id: number, rating: number): Promise<unknown> {
