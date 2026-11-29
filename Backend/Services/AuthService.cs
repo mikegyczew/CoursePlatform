@@ -142,6 +142,7 @@ public class AuthService
         _dbContext.Users.Add(user);
         _dbContext.PendingRegistrations.Remove(registration);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await DbSeeder.SeedUserKoreanVocabularyAsync(_dbContext, user.Id);
         await transaction.CommitAsync(cancellationToken);
 
         return CreateAuthResponse(user);

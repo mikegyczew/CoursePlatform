@@ -87,33 +87,46 @@ public static class DbSeeder
 
         foreach (var user in users)
         {
-            var categories = new Dictionary<string, VocabularyCategory>
-            {
-                ["Podstawowe słowa"] = await GetOrCreateCategoryAsync(
-                    db,
-                    user.Id,
-                    "Podstawowe słowa",
-                    "Najczęściej używane podstawowe słowa koreańskie z tłumaczeniem angielskim."),
-                ["Podstawowe zwroty"] = await GetOrCreateCategoryAsync(
-                    db,
-                    user.Id,
-                    "Podstawowe zwroty",
-                    "Podstawowe zwroty i proste zdania koreańsko-angielskie.")
-            };
-
-            await SeedCsvAsync(
-                db,
-                user.Id,
-                categories["Podstawowe słowa"],
-                Path.Combine(seedRoot, "KoreanBasicWords.csv"));
-
-            await SeedCsvAsync(
-                db,
-                user.Id,
-                categories["Podstawowe zwroty"],
-                Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
+            await SeedUserKoreanVocabularyAsync(db, user.Id);
         }
 
+        await db.SaveChangesAsync();
+    }
+
+    public static async Task SeedUserKoreanVocabularyAsync(CourseDbContext db, int userId)
+    {
+        var seedRoot = Path.Combine(AppContext.BaseDirectory, "Data", "SeedData");
+        if (!Directory.Exists(seedRoot))
+        {
+            seedRoot = Path.Combine(Directory.GetCurrentDirectory(), "Backend", "Data", "SeedData");
+        }
+
+        var categories = new Dictionary<string, VocabularyCategory>
+        {
+            ["Podstawowe słowa"] = await GetOrCreateCategoryAsync(
+                db,
+                userId,
+                "Podstawowe słowa",
+                "Najczęściej używane podstawowe słowa koreańskie z tłumaczeniem angielskim."),
+            ["Podstawowe zwroty"] = await GetOrCreateCategoryAsync(
+                db,
+                userId,
+                "Podstawowe zwroty",
+                "Podstawowe zwroty i proste zdania koreańsko-angielskie.")
+        };
+
+        await SeedCsvAsync(
+            db,
+            userId,
+            categories["Podstawowe słowa"],
+            Path.Combine(seedRoot, "KoreanBasicWords.csv"));
+        await db.SaveChangesAsync();
+
+        await SeedCsvAsync(
+            db,
+            userId,
+            categories["Podstawowe zwroty"],
+            Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
         await db.SaveChangesAsync();
     }
 
