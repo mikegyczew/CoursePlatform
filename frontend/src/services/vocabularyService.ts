@@ -64,8 +64,9 @@ export function deleteVocabularyItem(id: number): Promise<void> {
   return request<void>(`/vocabulary/items/${id}`, { method: "DELETE" });
 }
 
-export function getDueVocabularyItems(): Promise<VocabularyItem[]> {
-  return request<VocabularyItem[]>("/vocabulary/due");
+export function getDueVocabularyItems(level?: "A1" | "A2" | "B1" | "B2"): Promise<VocabularyItem[]> {
+  const query = level ? `?level=${encodeURIComponent(level)}` : "";
+  return request<VocabularyItem[]>(`/vocabulary/due${query}`);
 }
 
 export function reviewVocabularyItem(id: number, rating: number): Promise<unknown> {

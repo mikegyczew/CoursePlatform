@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using Backend.DTOs;
 using Backend.Services;
@@ -13,16 +14,13 @@ public class VocabularyController : ControllerBase
 {
     private readonly VocabularyService _service;
     private readonly IVocabularyEnrichmentProvider _enrichmentProvider;
-    private readonly IHttpClientFactory _httpClientFactory;
 
     public VocabularyController(
         VocabularyService service,
-        IVocabularyEnrichmentProvider enrichmentProvider,
-        IHttpClientFactory httpClientFactory)
+        IVocabularyEnrichmentProvider enrichmentProvider)
     {
         _service = service;
         _enrichmentProvider = enrichmentProvider;
-        _httpClientFactory = httpClientFactory;
     }
 
     [HttpPost("enrich")]
@@ -46,23 +44,52 @@ public class VocabularyController : ControllerBase
         var text = dto.Text.Trim();
         if (text.Length == 0) return BadRequest("Tekst wymowy jest wymagany.");
 
-        var client = _httpClientFactory.CreateClient();
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "Mozilla/5.0 (compatible; CoursePlatform/1.0)"
-        );
-
-        var url = "https://translate.google.com/translate_tts"
-            + "?ie=UTF-8&client=tw-ob&tl=ko&ttsspeed=0.8"
-            + "&q=" + Uri.EscapeDataString(text);
-
-        using var response = await client.GetAsync(url, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var outputPath = Path.Combine(Path.GetTempPath(), $"courseplatform-tts-{Guid.NewGuid():N}.mp3");
+        try
         {
-            return StatusCode((int)response.StatusCode, "Nie udało się pobrać wymowy.");
-        }
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "python3",
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+            process.StartInfo.ArgumentList.Add("-m");
+            process.StartInfo.ArgumentList.Add("edge_tts");
+            process.StartInfo.ArgumentList.Add("--voice");
+            process.StartInfo.ArgumentList.Add("ko-KR-InJoonNeural");
+            process.StartInfo.ArgumentList.Add("--rate=-5%");
+            process.StartInfo.ArgumentList.Add("--text");
+            process.StartInfo.ArgumentList.Add(text);
+            process.StartInfo.ArgumentList.Add("--write-media");
+            process.StartInfo.ArgumentList.Add(outputPath);
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        return File(bytes, "audio/mpeg");
+            process.Start();
+            await process.WaitForExitAsync(cancellationToken);
+
+            if (process.ExitCode != 0 || !System.IO.File.Exists(outputPath))
+            {
+                var error = await process.StandardError.ReadToEndAsync(cancellationToken);
+                return StatusCode(StatusCodes.Status502BadGateway,
+                    string.IsNullOrWhiteSpace(error)
+                        ? "Nie udało się wygenerować wymowy."
+                        : "Nie udało się wygenerować wymowy: " + error);
+            }
+
+            var bytes = await System.IO.File.ReadAllBytesAsync(outputPath, cancellationToken);
+            return File(bytes, "audio/mpeg");
+        }
+        finally
+        {
+            if (System.IO.File.Exists(outputPath))
+            {
+                System.IO.File.Delete(outputPath);
+            }
+        }
     }
 
     [HttpGet("categories")]
@@ -150,13 +177,19 @@ public class VocabularyController : ControllerBase
     }
 
     [HttpGet("due")]
-    public async Task<ActionResult<List<VocabularyItemDto>>> GetDue()
+    public async Task<ActionResult<List<VocabularyItemDto>>> GetDue([FromQuery] string? level = null)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         var items = await _service.GetItemsAsync(userId.Value);
         var now = DateTime.UtcNow;
-        return Ok(items.Where(item => item.Progress.NextReviewAt <= now).ToList());
+        var normalizedLevel = level?.Trim().ToUpperInvariant();
+        var dueItems = items.Where(item => item.Progress.NextReviewAt <= now);
+        if (normalizedLevel is "A1" or "A2" or "B1" or "B2")
+        {
+            dueItems = dueItems.Where(item => item.CefrLevel == normalizedLevel);
+        }
+        return Ok(dueItems.ToList());
     }
 
     [HttpPost("items/{itemId:int}/review")]

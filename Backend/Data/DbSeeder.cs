@@ -279,10 +279,8 @@ public static class DbSeeder
             return;
         }
 
-        var rowIndex = 0;
         while (await reader.ReadLineAsync() is { } line)
         {
-            rowIndex++;
             var fields = ParseCsvLine(line);
             if (fields.Count < 2)
             {
@@ -296,13 +294,7 @@ public static class DbSeeder
                 continue;
             }
 
-            var cefrLevel = rowIndex switch
-            {
-                <= 500 => "A1",
-                <= 1000 => "A2",
-                <= 1500 => "B1",
-                _ => "B2"
-            };
+            var cefrLevel = "A1";
 
             if (existingItems.TryGetValue(korean, out var existingItem))
             {

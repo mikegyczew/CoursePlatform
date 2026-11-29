@@ -13,13 +13,14 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
   const [revealed, setRevealed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [level, setLevel] = useState<"A1" | "A2" | "B1" | "B2">("A1");
 
   useEffect(() => {
-    void getDueVocabularyItems()
+    void getDueVocabularyItems(level)
       .then(setCards)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Nie udało się pobrać fiszek."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [level]);
 
   async function speakKorean(text: string) {
     setError(null);
@@ -79,6 +80,13 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
     };
   }, [index]);
 
+  function handleLevelChange(nextLevel: "A1" | "A2" | "B1" | "B2") {
+    setLevel(nextLevel);
+    setLoading(true);
+    setIndex(0);
+    setRevealed(false);
+  }
+
   async function handleRating(rating: number) {
     const card = cards[index];
     if (!card) return;
@@ -99,7 +107,18 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
       <button className="back-button" type="button" onClick={onBack}>← Powrót do słownictwa</button>
       <section className="vocabulary-heading">
         <div><p className="vocabulary-kicker">Powtórka</p><h2>Koreański → Polski</h2></div>
-        {cards.length > 0 && <span>{Math.min(index + 1, cards.length)} / {cards.length}</span>}
+        <div className="vocabulary-study-controls">
+          <label>
+            Poziom
+            <select value={level} onChange={(event) => handleLevelChange(event.target.value as typeof level)}>
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+            </select>
+          </label>
+          {cards.length > 0 && <span>{Math.min(index + 1, cards.length)} / {cards.length}</span>}
+        </div>
       </section>
       {error && <p className="status error">{error}</p>}
       {!card ? (

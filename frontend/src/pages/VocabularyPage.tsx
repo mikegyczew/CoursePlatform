@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { CreateVocabularyItem, VocabularyItem } from "../types/vocabulary";
+import { getAuthToken } from "../services/authService";
 import {
   createVocabularyCategory,
   createVocabularyItem,
@@ -87,6 +88,42 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
       ? right.progress.masteryLevel - left.progress.masteryLevel
       : Date.parse(right.createdAt) - Date.parse(left.createdAt));
   }, [items, search, categoryFilter, statusFilter, levelFilter, sort, currentTime]);
+
+  async function speakKorean(text: string) {
+    setError(null);
+
+    if ("speechSynthesis" in window) {
+      const koreanVoice = window.speechSynthesis
+        .getVoices()
+        .find((voice) => voice.lang.toLowerCase().replace("_", "-").startsWith("ko"));
+      if (koreanVoice) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = koreanVoice;
+        utterance.lang = "ko-KR";
+        utterance.rate = 0.82;
+        window.speechSynthesis.speak(utterance);
+        return;
+      }
+    }
+
+    try {
+      const token = getAuthToken();
+      if (!token) throw new Error("Brak tokena JWT.");
+      const apiBase = (import.meta.env.VITE_API_URL ?? "").trim();
+      const apiUrl = apiBase ? `${apiBase.replace(/\/$/, "")}/api` : "/api";
+      const response = await fetch(`${apiUrl}/vocabulary/speech`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) throw new Error("Nie udało się odtworzyć wymowy.");
+      const audio = new Audio(URL.createObjectURL(await response.blob()));
+      await audio.play();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się odtworzyć wymowy.");
+    }
+  }
 
   function resetForm() {
     setForm({ word: "", translation: "", source: "Duolingo" });
@@ -281,6 +318,7 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
                   {item.categories.map((category) => <span key={category.id}>{category.name}</span>)}
                 </div>
                 <div className="vocabulary-row-actions">
+                  <button type="button" onClick={() => void speakKorean(item.word)}>🔊</button>
                   <button type="button" onClick={() => startEdit(item)}>Edytuj</button>
                   <button type="button" className="vocabulary-delete" onClick={() => void handleDelete(item.id)}>Usuń</button>
                 </div>

@@ -2025,6 +2025,28 @@ body {
   margin: 0;
 }
 
+.vocabulary-study-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.vocabulary-study-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #b9d0df;
+}
+
+.vocabulary-study-controls select {
+  min-height: 38px;
+  border: 1px solid #37566a;
+  border-radius: 8px;
+  background: #102637;
+  color: #eaf7fd;
+  padding: 0.45rem 0.65rem;
+}
+
 .vocabulary-speak-button {
   min-height: 38px;
   padding: 0.55rem 0.8rem;
