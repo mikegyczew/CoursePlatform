@@ -25,23 +25,6 @@ export function VocabularyStudyPage({ onBack }: VocabularyStudyPageProps) {
   async function speakKorean(text: string) {
     setError(null);
 
-    if ("speechSynthesis" in window) {
-      const voices = window.speechSynthesis.getVoices();
-      const koreanVoice = voices.find((voice) =>
-        voice.lang.toLowerCase().replace("_", "-").startsWith("ko")
-      );
-
-      if (koreanVoice) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice = koreanVoice;
-        utterance.lang = "ko-KR";
-        utterance.rate = 0.82;
-        window.speechSynthesis.speak(utterance);
-        return;
-      }
-    }
-
     try {
       const token = getAuthToken();
       if (!token) {

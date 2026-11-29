@@ -92,21 +92,6 @@ export function VocabularyPage({ onBack, onStudy }: VocabularyPageProps) {
   async function speakKorean(text: string) {
     setError(null);
 
-    if ("speechSynthesis" in window) {
-      const koreanVoice = window.speechSynthesis
-        .getVoices()
-        .find((voice) => voice.lang.toLowerCase().replace("_", "-").startsWith("ko"));
-      if (koreanVoice) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice = koreanVoice;
-        utterance.lang = "ko-KR";
-        utterance.rate = 0.82;
-        window.speechSynthesis.speak(utterance);
-        return;
-      }
-    }
-
     try {
       const token = getAuthToken();
       if (!token) throw new Error("Brak tokena JWT.");

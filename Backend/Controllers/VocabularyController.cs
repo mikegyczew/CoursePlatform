@@ -61,7 +61,7 @@ public class VocabularyController : ControllerBase
             process.StartInfo.ArgumentList.Add("-m");
             process.StartInfo.ArgumentList.Add("edge_tts");
             process.StartInfo.ArgumentList.Add("--voice");
-            process.StartInfo.ArgumentList.Add("ko-KR-InJoonNeural");
+            process.StartInfo.ArgumentList.Add("ko-KR-SunHiNeural");
             process.StartInfo.ArgumentList.Add("--rate=-5%");
             process.StartInfo.ArgumentList.Add("--text");
             process.StartInfo.ArgumentList.Add(text);
