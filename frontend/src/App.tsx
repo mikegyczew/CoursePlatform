@@ -34,7 +34,6 @@ interface AppHeaderProps {
   onLogout: () => void;
   showAdmin: boolean;
   onToggleAdmin: () => void;
-  onVocabulary: () => void;
   courseAccess?: DropboxTrialAccess | null;
 }
 
@@ -45,7 +44,6 @@ function AppHeader({
   onLogout,
   showAdmin,
   onToggleAdmin,
-  onVocabulary,
   courseAccess,
 }: AppHeaderProps) {
   return (
@@ -57,9 +55,6 @@ function AppHeader({
               <button type="button" onClick={onToggleAdmin}>
                 {showAdmin ? "Kursy" : "Panel administratora"}
               </button>
-            )}
-            {user && (
-              <button type="button" onClick={onVocabulary}>Korean Vocabulary</button>
             )}
             {user?.role !== "SuperAdmin" && courseAccess?.hasAccess && (
               <span className="course-access-badge">
@@ -202,7 +197,6 @@ function App() {
           onLogout={handleLogout}
           showAdmin={showAdmin}
           onToggleAdmin={() => setShowAdmin(false)}
-          onVocabulary={() => setShowVocabulary(true)}
         />
         <AdminPage onBack={() => setShowAdmin(false)} />
       </div>
@@ -223,10 +217,6 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
-          onVocabulary={() => {
-            setShowVocabularyStudy(false);
-            setShowVocabulary(true);
-          }}
         />
         <VocabularyStudyPage onBack={() => {
           setShowVocabularyStudy(false);
@@ -250,7 +240,6 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
-          onVocabulary={() => setShowVocabulary(false)}
         />
         <VocabularyPage
           onBack={() => setShowVocabulary(false)}
@@ -280,7 +269,6 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
-          onVocabulary={() => setShowVocabulary(true)}
         />
 
         <LessonPage
@@ -307,7 +295,6 @@ function App() {
           onLogout={handleLogout}
           showAdmin={false}
           onToggleAdmin={() => setShowAdmin(true)}
-          onVocabulary={() => setShowVocabulary(true)}
           courseAccess={courseAccess}
         />
 
@@ -339,7 +326,6 @@ function App() {
         onLogout={handleLogout}
         showAdmin={false}
         onToggleAdmin={() => setShowAdmin(true)}
-        onVocabulary={() => setShowVocabulary(true)}
       />
 
       <main className="container">
@@ -376,12 +362,15 @@ function App() {
                   <CourseCard
                     key={course.id}
                     course={course}
-                    onClick={() =>
-                      {
-                        setCourseAccess(null);
+                    onClick={() => {
+                      setCourseAccess(null);
+                      if (course.title === "Korean – Personal Vocabulary") {
+                        setSelectedCourse(null);
+                        setShowVocabulary(true);
+                      } else {
                         setSelectedCourse(course);
                       }
-                    }
+                    }}
                   />
                 ))}
               </div>

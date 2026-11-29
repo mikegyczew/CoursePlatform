@@ -47,14 +47,34 @@ public static class DbSeeder
         }
 
         await db.SaveChangesAsync();
-        await SeedDemoKoreanVocabularyAsync(db);
+
+        await EnsureKoreanCourseAsync(db);
+        await SeedKoreanVocabularyForAllUsersAsync(db);
     }
 
-    private static async Task SeedDemoKoreanVocabularyAsync(CourseDbContext db)
+    private static async Task EnsureKoreanCourseAsync(CourseDbContext db)
     {
-        var demoUser = await db.Users
-            .SingleOrDefaultAsync(user => user.Email == "demo@courseplatform.local");
-        if (demoUser is null)
+        var koreanCourse = await db.Courses
+            .SingleOrDefaultAsync(course => course.Title == "Korean – Personal Vocabulary");
+        if (koreanCourse is not null)
+        {
+            return;
+        }
+
+        db.Courses.Add(new Course
+        {
+            Title = "Korean – Personal Vocabulary",
+            Description = "Osobisty kurs koreańskiego oparty na słowach i zwrotach do codziennych powtórek.",
+            Category = "Języki",
+            ImageUrl = null
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedKoreanVocabularyForAllUsersAsync(CourseDbContext db)
+    {
+        var users = await db.Users.ToListAsync();
+        if (users.Count == 0)
         {
             return;
         }
@@ -65,31 +85,34 @@ public static class DbSeeder
             seedRoot = Path.Combine(Directory.GetCurrentDirectory(), "Backend", "Data", "SeedData");
         }
 
-        var categories = new Dictionary<string, VocabularyCategory>
+        foreach (var user in users)
         {
-            ["Podstawowe słowa"] = await GetOrCreateCategoryAsync(
-                db,
-                demoUser.Id,
-                "Podstawowe słowa",
-                "Najczęściej używane podstawowe słowa koreańskie z tłumaczeniem angielskim."),
-            ["Podstawowe zwroty"] = await GetOrCreateCategoryAsync(
-                db,
-                demoUser.Id,
-                "Podstawowe zwroty",
-                "Podstawowe zwroty i proste zdania koreańsko-angielskie.")
-        };
+            var categories = new Dictionary<string, VocabularyCategory>
+            {
+                ["Podstawowe słowa"] = await GetOrCreateCategoryAsync(
+                    db,
+                    user.Id,
+                    "Podstawowe słowa",
+                    "Najczęściej używane podstawowe słowa koreańskie z tłumaczeniem angielskim."),
+                ["Podstawowe zwroty"] = await GetOrCreateCategoryAsync(
+                    db,
+                    user.Id,
+                    "Podstawowe zwroty",
+                    "Podstawowe zwroty i proste zdania koreańsko-angielskie.")
+            };
 
-        await SeedCsvAsync(
-            db,
-            demoUser.Id,
-            categories["Podstawowe słowa"],
-            Path.Combine(seedRoot, "KoreanBasicWords.csv"));
+            await SeedCsvAsync(
+                db,
+                user.Id,
+                categories["Podstawowe słowa"],
+                Path.Combine(seedRoot, "KoreanBasicWords.csv"));
 
-        await SeedCsvAsync(
-            db,
-            demoUser.Id,
-            categories["Podstawowe zwroty"],
-            Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
+            await SeedCsvAsync(
+                db,
+                user.Id,
+                categories["Podstawowe zwroty"],
+                Path.Combine(seedRoot, "KoreanBasicPhrases.csv"));
+        }
 
         await db.SaveChangesAsync();
     }
@@ -131,7 +154,7 @@ public static class DbSeeder
 
         var sourceReference = Path.GetFileName(csvPath);
         var existingWords = await db.VocabularyItems
-            .Where(item => item.UserId == userId && item.SourceReference == sourceReference)
+            .Where(item => item.UserId == userId)
             .Select(item => item.Word)
             .ToHashSetAsync();
 
