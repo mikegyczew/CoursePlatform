@@ -163,32 +163,47 @@ public static class DbSeeder
             })
         };
 
+        var oldMathCourses = await db.Courses
+            .Include(value => value.Lessons)
+            .Where(value => value.Title.StartsWith("Matematyka – Klasa "))
+            .ToListAsync();
+        if (oldMathCourses.Count > 0)
+        {
+            db.Courses.RemoveRange(oldMathCourses);
+            await db.SaveChangesAsync();
+        }
+
+        var course = await db.Courses.Include(value => value.Lessons)
+            .SingleOrDefaultAsync(value => value.Title == "Matematyka");
+
+        if (course is null)
+        {
+            course = new Course
+            {
+                Title = "Matematyka",
+                Description = "Pełny kurs matematyki dla klas 1–8: 80 lekcji podzielonych na klasy, z wyjaśnieniami, przykładami i ćwiczeniami.",
+                Category = "Matematyka",
+                ImageUrl = null
+            };
+            db.Courses.Add(course);
+            await db.SaveChangesAsync();
+        }
+        else
+        {
+            course.Description = "Pełny kurs matematyki dla klas 1–8: 80 lekcji podzielonych na klasy, z wyjaśnieniami, przykładami i ćwiczeniami.";
+            course.Category = "Matematyka";
+        }
+
+        var order = 1;
         foreach (var grade in grades)
         {
-            var courseTitle = $"Matematyka – Klasa {grade.Grade}";
-            var course = await db.Courses.Include(value => value.Lessons)
-                .SingleOrDefaultAsync(value => value.Title == courseTitle);
-
-            if (course is null)
+            foreach (var lesson in grade.Lessons)
             {
-                course = new Course
-                {
-                    Title = courseTitle,
-                    Description = $"Rozbudowany kurs matematyki dla klasy {grade.Grade}.",
-                    Category = "Matematyka",
-                    ImageUrl = null
-                };
-                db.Courses.Add(course);
-                await db.SaveChangesAsync();
-            }
-
-            for (var index = 0; index < grade.Lessons.Length; index++)
-            {
-                var lesson = grade.Lessons[index];
-                var order = index + 1;
                 var lessonPlan = GetMathLessonPlan(grade.Grade, lesson.Item1);
                 var content = $$"""
-                Lekcja {{order}} – {{lesson.Item1}}
+                Folder: Matematyka
+                Klasa: {{grade.Grade}}
+                Lekcja {{order - 10 * (grade.Grade - 1)}} – {{lesson.Item1}}
 
                 Cel lekcji:
                 {{lesson.Item2}}
@@ -201,36 +216,46 @@ public static class DbSeeder
                 Rozwiązane przykłady:
                 {{lessonPlan.Examples}}
 
-                Zadania do samodzielnego rozwiązania:
+                Ćwiczenia do samodzielnego rozwiązania:
                 {{lessonPlan.Practice}}
 
                 Odpowiedzi i sprawdzenie:
                 {{lessonPlan.Answers}}
 
                 Podsumowanie:
-                Zapisz najważniejszą zasadę własnymi słowami, wykonaj jedno zadanie bez patrzenia na rozwiązanie i sprawdź jednostkę oraz wynik.
+                Zapisz najważniejszą zasadę własnymi słowami, wykonaj jedno ćwiczenie bez patrzenia na rozwiązanie i sprawdź jednostkę oraz wynik.
                 """;
 
                 var existingLesson = course.Lessons.SingleOrDefault(existing => existing.Order == order);
                 if (existingLesson is not null)
                 {
-                    existingLesson.Title = $"Lekcja {order}: {lesson.Item1}";
+                    existingLesson.Title = $"Klasa {grade.Grade} – Lekcja {order - 10 * (grade.Grade - 1)}: {lesson.Item1}";
                     existingLesson.Description = lesson.Item2;
                     existingLesson.Content = content;
-                    continue;
+                }
+                else
+                {
+                    course.Lessons.Add(new Lesson
+                    {
+                        CourseId = course.Id,
+                        Title = $"Klasa {grade.Grade} – Lekcja {order - 10 * (grade.Grade - 1)}: {lesson.Item1}",
+                        Description = lesson.Item2,
+                        Content = content,
+                        Order = order
+                    });
                 }
 
-                course.Lessons.Add(new Lesson
-                {
-                    CourseId = course.Id,
-                    Title = $"Lekcja {order}: {lesson.Item1}",
-                    Description = lesson.Item2,
-                    Content = content,
-                    Order = order
-                });
+                order++;
             }
-            await db.SaveChangesAsync();
         }
+
+        var extraLessons = course.Lessons.Where(existing => existing.Order > 80).ToList();
+        if (extraLessons.Count > 0)
+        {
+            db.Lessons.RemoveRange(extraLessons);
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static (string Explanation, string Examples, string Practice, string Answers) GetMathLessonPlan(int grade, string title)
