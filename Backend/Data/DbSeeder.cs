@@ -242,7 +242,10 @@ public static class DbSeeder
                     gradeCourse.Lessons.Add(existingLesson);
                 }
 
-                var lessonPlan = lesson.Practice is null
+                var lessonPlan = grade.Grade == 7 &&
+                    lesson.Title.Contains("średnia", StringComparison.OrdinalIgnoreCase)
+                    ? GetMeanLessonPlan()
+                    : lesson.Practice is null
                     ? GetMathLessonPlan(grade.Grade, lesson.Title)
                     : (
                         Explanation: $"Przeanalizuj przykład i wybierz sposób, który pomoże rozwiązać podobne zadanie: {lesson.Example}",
@@ -355,6 +358,90 @@ public static class DbSeeder
             ? "Misja odkrywcy: rozwiąż każde zadanie i pokaż, jak doszedłeś do wyniku."
             : "Wyzwanie matematyczne: wybierz najlepszą strategię, policz i sprawdź, czy wynik ma sens.";
     }
+
+    private static (
+        string Explanation,
+        string Examples,
+        string Practice,
+        string Answers) GetMeanLessonPlan() =>
+    (
+        """
+        ### Najpierw intuicja: co znaczy „po równo”?
+
+        Wyobraź sobie trzy osoby, które zdobyły 4, 6 i 8 punktów. Możemy zebrać wszystkie punkty do jednej puli, a potem rozdzielić je tak, aby każda osoba dostała tyle samo. Razem jest 18 punktów. Po podziale każda osoba dostaje 6 punktów.
+
+        Właśnie tę wspólną, wyrównaną wartość nazywamy średnią arytmetyczną. Średnia nie musi być wynikiem, który naprawdę pojawił się w danych — opisuje typową wartość po równym podziale całej sumy.
+
+        **Obraz w głowie:** słupki o wysokościach 4, 6 i 8 można „przesuwać” między sobą. Nic nie dodajemy ani nie tracimy; wyrównujemy je do wysokości 6.
+
+        ### Wzór
+
+        **Średnia = suma wszystkich wartości ÷ liczba wartości**
+
+        Jeśli mamy wyniki `x₁, x₂, ..., xₙ`, zapisujemy:
+
+        **x̄ = (x₁ + x₂ + ... + xₙ) ÷ n**
+
+        - `x̄` oznacza średnią.
+        - `x₁, x₂, ...` to kolejne zebrane wyniki.
+        - `n` to liczba wyników, a nie ich suma.
+
+        **Kolejność jest ważna:** najpierw dodaj wszystkie wyniki, potem policz, ile ich jest, a na końcu podziel sumę przez tę liczbę.
+        """,
+        """
+        ### Przykład 1: średnia trzech wyników
+
+        Wyniki to `4, 6, 8`.
+
+        1. Dodajemy wyniki: `4 + 6 + 8 = 18`.
+        2. Liczymy wyniki: są **3**.
+        3. Dzielimy sumę przez ich liczbę: `18 ÷ 3 = 6`.
+
+        **Średnia wynosi 6.** Sprawdzenie: trzy równe wyniki po 6 punktów dają tę samą sumę: `6 + 6 + 6 = 18`.
+
+        ### Przykład 2: średnia ocen
+
+        Zosia dostała oceny `5, 4, 3, 4`.
+
+        1. Suma ocen: `5 + 4 + 3 + 4 = 16`.
+        2. Liczba ocen: `4`.
+        3. Średnia: `16 ÷ 4 = 4`.
+
+        Średnia ocen Zosi to **4**.
+
+        ### Przykład 3: średnia nie musi być całkowita
+
+        Czas czytania wyniósł `5, 6, 7, 8 i 10 minut`.
+
+        1. Suma: `5 + 6 + 7 + 8 + 10 = 36 minut`.
+        2. Jest `5` pomiarów.
+        3. `36 ÷ 5 = 7,2 minuty`.
+
+        Średni czas to **7,2 minuty**. To około 7 minut i 12 sekund — nie trzeba, żeby taki wynik pojawił się wśród pomiarów.
+        """,
+        """
+        ### Spróbuj samodzielnie
+
+        **Zadanie 1 · rozgrzewka**
+        Bartek zdobył `3, 5 i 7` punktów w trzech rundach. Jaki wynik miałby w każdej rundzie, gdyby łączną liczbę punktów podzielić po równo?
+
+        **Zadanie 2 · z życia**
+        Przez cztery dni Lena ćwiczyła odpowiednio `20, 30, 25 i 25 minut`. Oblicz średni czas ćwiczeń na dzień. Zapisz sumę, liczbę dni i dzielenie.
+
+        **Zadanie 3 · trochę trudniejsze**
+        Cztery sprawdziany dały średnią `6`. Trzy wyniki to `5, 6 i 7`. Ile punktów było na czwartym sprawdzianie?
+
+        **Wskazówka:** średnia pomnożona przez liczbę wyników mówi, jaka powinna być ich łączna suma.
+
+        ### Kiedy średnia może mylić?
+
+        W pięcioosobowej grupie cztery osoby mają po 20 zł, a jedna 120 zł. Średnia to `200 ÷ 5 = 40 zł`, choć żadna z czterech osób nie ma 40 zł. Bardzo wysoka albo bardzo niska wartość może mocno zmienić średnią. Dlatego przy porównywaniu grup czasem sprawdzamy też **medianę**, czyli środkową wartość po uporządkowaniu danych.
+        """,
+        """
+        1. `3 + 5 + 7 = 15`; są 3 rundy; `15 ÷ 3 = 5`. Średnia to **5 punktów**.
+        2. `20 + 30 + 25 + 25 = 100`; są 4 dni; `100 ÷ 4 = 25`. Średnio **25 minut dziennie**.
+        3. Cztery wyniki o średniej 6 muszą mieć sumę `4 × 6 = 24`. Znane wyniki sumują się do `5 + 6 + 7 = 18`, więc czwarty wynik to `24 − 18 = 6`. Odpowiedź: **6 punktów**.
+        """);
 
     private static (string Explanation, string Examples, string Practice, string Answers) GetMathLessonPlan(int grade, string title)
     {

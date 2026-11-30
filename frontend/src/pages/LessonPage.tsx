@@ -394,6 +394,9 @@ export function LessonPage({
   const mathGrade = Number(
     courseTitle.match(/^Matematyka – Klasa ([1-8])$/)?.[1]
   );
+  const isMeanLesson =
+    mathGrade === 7 &&
+    lesson.title.toLocaleLowerCase("pl-PL").includes("średnia");
   const lessonContent = lesson.content
     ? splitAnswers(lesson.content)
     : null;
@@ -459,6 +462,46 @@ export function LessonPage({
               <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
                 {lessonContent.introduction}
               </ReactMarkdown>
+              {isMeanLesson && (
+                <section className="math-video-library" aria-label="Filmy do lekcji o średniej">
+                  <span className="lesson-mission-label">ZOBACZ I ZROZUM</span>
+                  <h2>Średnia na krótkich filmach</h2>
+                  <p>
+                    Najpierw zobacz, jak liczby wyrównują się do średniej.
+                    Potem obejrzyj rozwiązanie zadania tekstowego.
+                  </p>
+                  <div className="math-video-grid">
+                    <figure>
+                      <video
+                        controls
+                        preload="metadata"
+                        aria-label="Animacja pokazująca średnią jako wyrównanie wyników"
+                      >
+                        <source
+                          src="/math/srednia-intuicja.mp4"
+                          type="video/mp4"
+                        />
+                        Twoja przeglądarka nie obsługuje odtwarzania wideo.
+                      </video>
+                      <figcaption>Średnia jako wyrównanie wyników 4, 6 i 8</figcaption>
+                    </figure>
+                    <figure>
+                      <video
+                        controls
+                        preload="metadata"
+                        aria-label="Film z rozwiązaniem zadania o średnim czasie ćwiczeń"
+                      >
+                        <source
+                          src="/math/srednia-zadanie.mp4"
+                          type="video/mp4"
+                        />
+                        Twoja przeglądarka nie obsługuje odtwarzania wideo.
+                      </video>
+                      <figcaption>Rozwiązanie zadania o czasie ćwiczeń</figcaption>
+                    </figure>
+                  </div>
+                </section>
+              )}
               {lessonContent.mission && (
                 <section className="lesson-mission">
                   <span className="lesson-mission-label">WYZWANIE</span>
