@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeSanitize from "rehype-sanitize";
 
 import type { Lesson } from "../types/lesson";
+import { MathIllustration } from "../components/MathIllustration";
 import {
   getDropboxMaterialLink,
   getLesson,
@@ -16,9 +17,71 @@ import { getDropboxTrialAccess } from "../services/dropboxAccessService";
 
 interface LessonPageProps {
   courseId: number;
+  courseTitle: string;
   lessonId: number;
   onBack: () => void;
   onLessonChange?: (lessonId: number) => void;
+}
+
+function splitAnswers(content: string): {
+  introduction: string;
+  mission: string | null;
+  practice: string;
+  answers: string | null;
+  summary: string;
+} {
+  const answerHeading = /^#{0,2}\s*Odpowiedzi i sprawdzenie:?\s*$/m.exec(
+    content
+  );
+  if (!answerHeading || answerHeading.index === undefined) {
+    return {
+      introduction: content,
+      mission: null,
+      practice: "",
+      answers: null,
+      summary: "",
+    };
+  }
+
+  const answerStart = answerHeading.index + answerHeading[0].length;
+  const afterHeading = content.slice(answerStart);
+  const summaryHeading = /^#{0,2}\s*Podsumowanie:?\s*$/m.exec(afterHeading);
+  const answers = summaryHeading?.index === undefined
+    ? afterHeading
+    : afterHeading.slice(0, summaryHeading.index);
+  const summary = summaryHeading?.index === undefined
+    ? ""
+    : afterHeading.slice(summaryHeading.index + summaryHeading[0].length);
+  const lesson = content.slice(0, answerHeading.index).trimEnd();
+  const missionHeading = /^##\s*🎯 Twoja misja\s*$/m.exec(lesson);
+  if (!missionHeading || missionHeading.index === undefined) {
+    return {
+      introduction: lesson,
+      mission: null,
+      practice: "",
+      answers: answers.trim(),
+      summary: summary.trim(),
+    };
+  }
+
+  const afterMission = lesson.slice(
+    missionHeading.index + missionHeading[0].length
+  ).trim();
+  const practiceStart = /\n\s*\n/.exec(afterMission);
+  const mission = practiceStart?.index === undefined
+    ? afterMission
+    : afterMission.slice(0, practiceStart.index).trim();
+  const practice = practiceStart?.index === undefined
+    ? ""
+    : afterMission.slice(practiceStart.index).trim();
+
+  return {
+    introduction: lesson.slice(0, missionHeading.index).trimEnd(),
+    mission,
+    practice,
+    answers: answers.trim(),
+    summary: summary.trim(),
+  };
 }
 
 function getMaterialHeading(name: string): string {
@@ -35,6 +98,7 @@ function getMaterialHeading(name: string): string {
 
 export function LessonPage({
   courseId,
+  courseTitle,
   lessonId,
   onBack,
   onLessonChange,
@@ -327,6 +391,12 @@ export function LessonPage({
   const isCourseCompleted =
     totalLessons > 0 &&
     completedCount === totalLessons;
+  const mathGrade = Number(
+    courseTitle.match(/^Matematyka – Klasa ([1-8])$/)?.[1]
+  );
+  const lessonContent = lesson.content
+    ? splitAnswers(lesson.content)
+    : null;
   return (
     <main className="container lesson-page">
       <button
@@ -336,6 +406,10 @@ export function LessonPage({
       >
         ← Powrót do kursu
       </button>
+
+      {mathGrade > 0 && (
+        <MathIllustration grade={mathGrade} variant="lesson" />
+      )}
 
       <div className="lesson-header">
         <span className="lesson-number-large">
@@ -380,10 +454,40 @@ export function LessonPage({
 
       <div className="lesson-content-wrapper">
         <article className="lesson-body">
-          {lesson.content ? (
-            <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
-              {lesson.content}
-            </ReactMarkdown>
+          {lessonContent ? (
+            <>
+              <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                {lessonContent.introduction}
+              </ReactMarkdown>
+              {lessonContent.mission && (
+                <section className="lesson-mission">
+                  <span className="lesson-mission-label">WYZWANIE</span>
+                  <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                    {lessonContent.mission}
+                  </ReactMarkdown>
+                  {lessonContent.practice && (
+                    <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                      {lessonContent.practice}
+                    </ReactMarkdown>
+                  )}
+                </section>
+              )}
+              {lessonContent.answers && (
+                <details className="lesson-answers">
+                  <summary>Sprawdź odpowiedzi</summary>
+                  <div className="lesson-answer-content">
+                    <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                      {lessonContent.answers}
+                    </ReactMarkdown>
+                  </div>
+                </details>
+              )}
+              {lessonContent.summary && (
+                <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                  {lessonContent.summary}
+                </ReactMarkdown>
+              )}
+            </>
           ) : (
             <p>Nie dodano jeszcze treści do tej lekcji.</p>
           )}

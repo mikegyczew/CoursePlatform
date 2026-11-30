@@ -2142,3 +2142,464 @@ body {
     grid-column: 3;
   }
 }
+
+/* Spójny układ kursów matematycznych */
+.container {
+  width: min(1180px, calc(100% - 3rem));
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.courses-section {
+  padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+}
+
+.courses-section h2,
+.lessons-section h2 {
+  margin-bottom: 0.6rem;
+  color: #e8f7ff;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: -0.035em;
+  text-transform: none;
+  text-shadow: none;
+}
+
+.courses-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 1.15rem;
+}
+
+.course-card {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(133, 186, 218, 0.18);
+  border-radius: 20px;
+  background: linear-gradient(145deg, #10283a, #081521 82%);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2);
+}
+
+.course-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(99, 208, 255, 0.65);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+}
+
+.course-card::before {
+  display: none;
+}
+
+.course-card-image,
+.math-illustration-card {
+  width: 100%;
+  height: 150px;
+  flex: 0 0 150px;
+  border: 0;
+  border-bottom: 1px solid rgba(133, 186, 218, 0.14);
+  filter: none;
+}
+
+.math-illustration {
+  --math-accent: #65d8ff;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 78% 30%, color-mix(in srgb, var(--math-accent) 24%, transparent), transparent 44%),
+    linear-gradient(135deg, #15364b, #0b1c2a 76%);
+}
+
+.math-illustration-1 { --math-accent: #ffc96b; }
+.math-illustration-2 { --math-accent: #8fe2b5; }
+.math-illustration-3 { --math-accent: #75d9fa; }
+.math-illustration-4 { --math-accent: #ff9a83; }
+.math-illustration-5 { --math-accent: #c8a4ff; }
+.math-illustration-6 { --math-accent: #ffcf78; }
+.math-illustration-7 { --math-accent: #7de1d6; }
+.math-illustration-8 { --math-accent: #ff9bc5; }
+
+.math-illustration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.math-illustration-orbit,
+.math-illustration-line {
+  fill: none;
+  stroke: var(--math-accent);
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.56;
+}
+
+.math-illustration-shape {
+  fill: var(--math-accent);
+  opacity: 0.15;
+  stroke: var(--math-accent);
+  stroke-width: 2;
+}
+
+.math-illustration-dot {
+  fill: var(--math-accent);
+}
+
+.math-illustration-dot-small {
+  opacity: 0.55;
+}
+
+.math-illustration-symbol {
+  fill: var(--math-accent);
+  font: 700 88px/1 system-ui, sans-serif;
+}
+
+.math-illustration-equation {
+  fill: #d7effb;
+  font: 600 18px/1 system-ui, sans-serif;
+  opacity: 0.84;
+}
+
+.math-illustration-lesson {
+  height: clamp(130px, 22vw, 210px);
+  margin: 0 0 1.6rem;
+  border: 1px solid rgba(133, 186, 218, 0.18);
+  border-radius: 22px;
+}
+
+.course-card-content {
+  flex: 1;
+  padding: 1.25rem 1.35rem 1.4rem;
+}
+
+.course-card-category {
+  margin-bottom: 0.8rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+}
+
+.course-card h2 {
+  margin-bottom: 0.55rem;
+  color: #eff9ff;
+  font-size: 1.35rem;
+  text-shadow: none;
+}
+
+.course-card p {
+  color: #a7bdcc;
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+
+.course-card-arrow {
+  right: 1.25rem;
+  bottom: 1.25rem;
+  color: var(--math-accent, #65d8ff);
+}
+
+.course-page,
+.lesson-page {
+  padding-top: 1.5rem;
+  padding-bottom: 4rem;
+}
+
+.course-page h1 {
+  margin: 0.25rem 0 0.8rem;
+  color: #eff9ff;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  text-shadow: none;
+}
+
+.course-page-category {
+  display: inline-flex;
+  margin-top: 1rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(101, 216, 255, 0.1);
+}
+
+.course-page-description {
+  max-width: 66ch;
+  color: #abc2d2;
+  line-height: 1.7;
+}
+
+.math-lessons-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.math-section-kicker {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #7eb3ce;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+}
+
+.math-lesson-count {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(133, 186, 218, 0.18);
+  border-radius: 999px;
+  color: #b7cfdd;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.math-lessons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.math-lesson-card {
+  min-height: 112px;
+  align-items: flex-start;
+  padding: 1.1rem;
+  border: 1px solid rgba(133, 186, 218, 0.17);
+  border-left: 3px solid #65d8ff;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(16, 40, 58, 0.92), rgba(7, 19, 30, 0.96));
+}
+
+.math-lesson-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(101, 216, 255, 0.55);
+}
+
+.math-lesson-card .lesson-number {
+  min-width: 2.4rem;
+  color: #8bdfff;
+  font-size: 0.95rem;
+}
+
+.math-lesson-card .lesson-content h3 {
+  color: #eaf6fc;
+  font-size: 1rem;
+}
+
+.math-lesson-card .lesson-content p {
+  color: #9db5c4;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.lesson-page {
+  max-width: 920px;
+}
+
+.lesson-page .lesson-header {
+  margin-bottom: 1.6rem;
+}
+
+.lesson-page .lesson-title {
+  margin-top: 0.45rem;
+  color: #eff9ff;
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.lesson-page .lesson-description {
+  max-width: 68ch;
+  color: #abc2d2;
+  line-height: 1.65;
+}
+
+.lesson-page .lesson-body {
+  padding: clamp(1.2rem, 4vw, 2rem);
+  border: 1px solid rgba(133, 186, 218, 0.17);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(13, 33, 48, 0.96), rgba(6, 16, 26, 0.98));
+  color: #dbeaf3;
+  text-align: left;
+}
+
+.lesson-page .lesson-body h2 {
+  margin: 1.8rem 0 0.7rem;
+  color: #79d8fa !important;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.lesson-page .lesson-body h2:first-child {
+  margin-top: 0;
+}
+
+.lesson-page .lesson-body p,
+.lesson-page .lesson-body li {
+  color: #d2e3ed !important;
+  line-height: 1.75;
+}
+
+.lesson-mission {
+  margin: 1.6rem 0;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid rgba(115, 222, 187, 0.26);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at top right, rgba(115, 222, 187, 0.1), transparent 56%),
+    rgba(8, 39, 39, 0.42);
+}
+
+.lesson-mission-label {
+  display: inline-block;
+  margin-bottom: 0.45rem;
+  color: #83e5c4;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.lesson-mission p {
+  margin: 0.35rem 0 0.8rem;
+}
+
+.lesson-mission ol,
+.lesson-mission ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0;
+  padding-left: 1.4rem;
+}
+
+.lesson-answers {
+  margin: 1.5rem 0;
+  overflow: hidden;
+  border: 1px solid rgba(133, 186, 218, 0.22);
+  border-radius: 14px;
+  background: rgba(11, 27, 40, 0.82);
+}
+
+.lesson-answers summary {
+  padding: 0.95rem 1.1rem;
+  color: #a9dfff;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.lesson-answers summary:hover {
+  background: rgba(101, 216, 255, 0.08);
+}
+
+.lesson-answer-content {
+  padding: 0 1.1rem 1rem;
+  border-top: 1px solid rgba(133, 186, 218, 0.14);
+}
+
+.lesson-answer-content p {
+  margin-top: 0.8rem;
+}
+
+.back-button {
+  margin-bottom: 1.5rem;
+  border-radius: 10px;
+}
+
+.course-progress,
+.lesson-nav-button,
+.lesson-page .course-progress {
+  border-radius: 16px;
+}
+
+:root[data-theme="light"] .course-card {
+  background: linear-gradient(145deg, #fff, #f3f8fb);
+  border-color: #d4e4ec;
+  box-shadow: 0 14px 30px rgba(35, 83, 112, 0.08);
+}
+
+:root[data-theme="light"] .course-card h2 {
+  color: #183247 !important;
+}
+
+:root[data-theme="light"] .course-card p,
+:root[data-theme="light"] .course-page-description,
+:root[data-theme="light"] .lesson-page .lesson-description {
+  color: #526e80 !important;
+}
+
+:root[data-theme="light"] .math-lessons-heading h2 {
+  color: #183247 !important;
+}
+
+:root[data-theme="light"] .math-section-kicker,
+:root[data-theme="light"] .math-lesson-count {
+  color: #49677d;
+}
+
+:root[data-theme="light"] .math-lesson-count {
+  border-color: #d4e4ec;
+}
+
+:root[data-theme="light"] .math-lesson-card {
+  background: linear-gradient(145deg, #fff, #f5fafc);
+  border-color: #d4e4ec;
+  border-left-color: #2199c5;
+}
+
+:root[data-theme="light"] .math-lesson-card .lesson-content h3 {
+  color: #263f50 !important;
+}
+
+:root[data-theme="light"] .math-lesson-card .lesson-content p {
+  color: #526e80 !important;
+}
+
+:root[data-theme="light"] .lesson-page .lesson-body {
+  border-color: #d4e4ec;
+  background: linear-gradient(145deg, #fff, #f7fbfd);
+}
+
+:root[data-theme="light"] .lesson-page .lesson-body p,
+:root[data-theme="light"] .lesson-page .lesson-body li {
+  color: #34495b !important;
+}
+
+:root[data-theme="light"] .lesson-mission {
+  border-color: #b7e5d2;
+  background: linear-gradient(145deg, #f2fcf7, #fff);
+}
+
+:root[data-theme="light"] .lesson-mission-label {
+  color: #19764e;
+}
+
+:root[data-theme="light"] .lesson-answers {
+  border-color: #d4e4ec;
+  background: #f7fbfd;
+}
+
+:root[data-theme="light"] .lesson-answers summary {
+  color: #126c99;
+}
+
+@media (max-width: 700px) {
+  .container {
+    width: calc(100% - 2rem);
+  }
+
+  .header h1 {
+    font-size: clamp(1.25rem, 5vw, 2rem);
+    letter-spacing: 0.03em;
+  }
+
+  .math-lessons-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .math-lessons-heading {
+    align-items: flex-start;
+  }
+
+  .math-lesson-card {
+    min-height: 0;
+  }
+}

@@ -273,6 +273,7 @@ function App() {
 
         <LessonPage
           courseId={selectedCourse.id}
+          courseTitle={selectedCourse.title}
           lessonId={selectedLessonId}
           onBack={() => setSelectedLessonId(null)}
           onLessonChange={setSelectedLessonId}

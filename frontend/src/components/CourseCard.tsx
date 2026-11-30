@@ -1,4 +1,5 @@
 import type { Course } from "../types/course";
+import { MathIllustration } from "./MathIllustration";
 
 interface CourseCardProps {
   course: Course;
@@ -9,9 +10,13 @@ export function CourseCard({
   course,
   onClick,
 }: CourseCardProps) {
+  const mathGrade = Number(
+    course.title.match(/^Matematyka – Klasa ([1-8])$/)?.[1]
+  );
+
   return (
     <article
-      className="course-card"
+      className={`course-card${mathGrade ? " math-course-card" : ""}`}
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -22,17 +27,19 @@ export function CourseCard({
         }
       }}
     >
-      {course.imageUrl && (
+      {mathGrade ? (
+        <MathIllustration grade={mathGrade} />
+      ) : course.imageUrl ? (
         <img
           src={course.imageUrl}
           alt={course.title}
           className="course-card-image"
         />
-      )}
+      ) : null}
 
       <div className="course-card-content">
         <span className="course-card-category">
-          {course.category}
+          {mathGrade ? `Klasa ${mathGrade}` : course.category}
         </span>
 
         <h2>{course.title}</h2>

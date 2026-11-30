@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { Course } from "../types/course";
 import type { Lesson } from "../types/lesson";
+import { MathIllustration } from "../components/MathIllustration";
 import {
   getDropboxPurchasePlans,
   getDropboxTrialAccess,
@@ -31,6 +32,9 @@ export function CoursePage({
   onLessonClick,
   onAccessChange,
 }: CoursePageProps) {
+  const mathGrade = Number(
+    course.title.match(/^Matematyka – Klasa ([1-8])$/)?.[1]
+  );
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -224,7 +228,7 @@ export function CoursePage({
     || (trialAccess?.hasAccess === true && !purchaseConfirmed);
 
   return (
-    <main className="container course-page">
+    <main className={`container course-page${mathGrade ? " math-course-page" : ""}`}>
       <button
         type="button"
         className="back-button"
@@ -232,14 +236,15 @@ export function CoursePage({
       >
         ← Powrót do kursów
       </button>
-      <br />
-      {course.imageUrl && (
+      {mathGrade ? (
+        <MathIllustration grade={mathGrade} variant="lesson" />
+      ) : course.imageUrl ? (
         <img
           src={course.imageUrl}
           alt={course.title}
           className="course-page-image"
         />
-      )}
+      ) : null}
 
       <span className="course-page-category">
         {course.category}
@@ -422,7 +427,19 @@ export function CoursePage({
 
       {canListLessons && (
         <section className="lessons-section">
-          <h2>Lekcje kursu</h2>
+          <div className="math-lessons-heading">
+            <div>
+              <span className="math-section-kicker">
+                {mathGrade ? `KLASA ${mathGrade}` : "MATERIAŁY"}
+              </span>
+              <h2>{mathGrade ? "Plan nauki" : "Lekcje kursu"}</h2>
+            </div>
+            {mathGrade > 0 && (
+              <span className="math-lesson-count">
+                {lessons.length} krótkich lekcji
+              </span>
+            )}
+          </div>
 
           {loading && (
             <p className="status">
@@ -447,11 +464,11 @@ export function CoursePage({
           {!loading &&
             !error &&
             lessons.length > 0 && (
-              <div className="lessons-list">
+              <div className={`lessons-list${mathGrade ? " math-lessons-grid" : ""}`}>
                 {lessons.map((lesson) => (
                   <article
                     key={lesson.id}
-                    className="lesson-card"
+                    className={`lesson-card${mathGrade ? " math-lesson-card" : ""}`}
                     onClick={() => onLessonClick(lesson.id)}
                     role="button"
                     tabIndex={0}

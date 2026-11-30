@@ -163,99 +163,145 @@ public static class DbSeeder
             })
         };
 
-        var oldMathCourses = await db.Courses
+        var mathCourses = await db.Courses
             .Include(value => value.Lessons)
-            .Where(value => value.Title.StartsWith("Matematyka – Klasa "))
+            .Where(value =>
+                value.Title == "Matematyka" ||
+                value.Title.StartsWith("Matematyka – Klasa "))
             .ToListAsync();
-        if (oldMathCourses.Count > 0)
-        {
-            db.Courses.RemoveRange(oldMathCourses);
-            await db.SaveChangesAsync();
-        }
+        var combinedCourse = mathCourses
+            .SingleOrDefault(value => value.Title == "Matematyka");
+        var gradeCourses = new Dictionary<int, Course>();
 
-        var course = await db.Courses.Include(value => value.Lessons)
-            .SingleOrDefaultAsync(value => value.Title == "Matematyka");
-
-        if (course is null)
-        {
-            course = new Course
-            {
-                Title = "Matematyka",
-                Description = "Pełny kurs matematyki dla klas 1–8: 80 lekcji podzielonych na klasy, z wyjaśnieniami, przykładami i ćwiczeniami.",
-                Category = "Matematyka",
-                ImageUrl = null
-            };
-            db.Courses.Add(course);
-            await db.SaveChangesAsync();
-        }
-        else
-        {
-            course.Description = "Pełny kurs matematyki dla klas 1–8: 80 lekcji podzielonych na klasy, z wyjaśnieniami, przykładami i ćwiczeniami.";
-            course.Category = "Matematyka";
-        }
-
-        var order = 1;
         foreach (var grade in grades)
         {
-            foreach (var lesson in grade.Lessons)
+            var title = $"Matematyka – Klasa {grade.Grade}";
+            var gradeCourse = mathCourses.SingleOrDefault(
+                value => value.Title == title);
+            if (gradeCourse is null)
             {
-                var lessonPlan = GetMathLessonPlan(grade.Grade, lesson.Item1);
-                var content = $$"""
-                Folder: Matematyka
-                Klasa: {{grade.Grade}}
-                Lekcja {{order - 10 * (grade.Grade - 1)}} – {{lesson.Item1}}
+                gradeCourse = new Course
+                {
+                    Title = title,
+                    Category = "Matematyka"
+                };
+                db.Courses.Add(gradeCourse);
+            }
 
-                Cel lekcji:
+            gradeCourse.Title = title;
+            gradeCourse.Description =
+                $"Matematyka dla klasy {grade.Grade}: 10 lekcji, praktyczne wyzwania i przykłady krok po kroku.";
+            gradeCourse.Category = "Matematyka";
+            gradeCourse.ImageUrl = null;
+            gradeCourses.Add(grade.Grade, gradeCourse);
+        }
+
+        await db.SaveChangesAsync();
+
+        foreach (var grade in grades)
+        {
+            var gradeCourse = gradeCourses[grade.Grade];
+            for (var lessonIndex = 0; lessonIndex < grade.Lessons.Length; lessonIndex++)
+            {
+                var lesson = grade.Lessons[lessonIndex];
+                var localOrder = lessonIndex + 1;
+                var oldOrder = (grade.Grade - 1) * 10 + localOrder;
+                var existingLesson =
+                    combinedCourse?.Lessons.SingleOrDefault(
+                        value => value.Order == oldOrder) ??
+                    gradeCourse.Lessons.SingleOrDefault(
+                        value => value.Order == localOrder);
+                var lessonPlan = GetMathLessonPlan(grade.Grade, lesson.Item1);
+                var mission = GetMathMission(grade.Grade, lesson.Item1);
+                var content = $$"""
+                ## Cel lekcji
                 {{lesson.Item2}}
 
-                Co musisz zrozumieć:
+                ## Co musisz zrozumieć
                 {{lesson.Item3}}
 
                 {{lessonPlan.Explanation}}
 
-                Rozwiązane przykłady:
+                ## Rozwiązane przykłady
                 {{lessonPlan.Examples}}
 
-                Ćwiczenia do samodzielnego rozwiązania:
+                ## 🎯 Twoja misja
+                {{mission}}
+
                 {{lessonPlan.Practice}}
 
-                Odpowiedzi i sprawdzenie:
+                ## Odpowiedzi i sprawdzenie
                 {{lessonPlan.Answers}}
 
-                Podsumowanie:
+                ## Podsumowanie
                 Zapisz najważniejszą zasadę własnymi słowami, wykonaj jedno ćwiczenie bez patrzenia na rozwiązanie i sprawdź jednostkę oraz wynik.
                 """;
 
-                var existingLesson = course.Lessons.SingleOrDefault(existing => existing.Order == order);
                 if (existingLesson is not null)
                 {
-                    existingLesson.Title = $"Klasa {grade.Grade} – Lekcja {order - 10 * (grade.Grade - 1)}: {lesson.Item1}";
+                    existingLesson.CourseId = gradeCourse.Id;
+                    existingLesson.Order = localOrder;
+                    existingLesson.Title = $"Lekcja {localOrder}: {lesson.Item1}";
                     existingLesson.Description = lesson.Item2;
                     existingLesson.Content = content;
                 }
                 else
                 {
-                    course.Lessons.Add(new Lesson
+                    gradeCourse.Lessons.Add(new Lesson
                     {
-                        CourseId = course.Id,
-                        Title = $"Klasa {grade.Grade} – Lekcja {order - 10 * (grade.Grade - 1)}: {lesson.Item1}",
+                        Title = $"Lekcja {localOrder}: {lesson.Item1}",
                         Description = lesson.Item2,
                         Content = content,
-                        Order = order
+                        Order = localOrder
                     });
                 }
-
-                order++;
             }
         }
 
-        var extraLessons = course.Lessons.Where(existing => existing.Order > 80).ToList();
-        if (extraLessons.Count > 0)
+        if (combinedCourse is not null)
         {
-            db.Lessons.RemoveRange(extraLessons);
+            var remainingLessons = combinedCourse.Lessons.ToList();
+            if (remainingLessons.Count > 0)
+            {
+                db.Lessons.RemoveRange(remainingLessons);
+            }
+
+            db.Courses.Remove(combinedCourse);
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private static string GetMathMission(int grade, string title)
+    {
+        if (title.Contains("Pieniądze") || title.Contains("Procent"))
+        {
+            return "Misja zakupowa: zaplanuj wydatek, policz koszt i sprawdź, ile zostanie w portfelu.";
+        }
+
+        if (title.Contains("Czas") || title.Contains("Zegar") || title.Contains("Prędkość"))
+        {
+            return "Misja podróżnika: ułóż plan wyprawy i sprawdź, kiedy dotrzesz do celu.";
+        }
+
+        if (title.Contains("Geometria") || title.Contains("Kształty") || title.Contains("Pola") || title.Contains("Obwód"))
+        {
+            return "Misja projektanta: zaplanuj kształt, zmierz go i sprawdź, ile materiału potrzebujesz.";
+        }
+
+        if (title.Contains("Ułamki") || title.Contains("mieszane"))
+        {
+            return "Misja kucharza: podziel porcje sprawiedliwie i zapisz, jaka część przypadnie każdej osobie.";
+        }
+
+        if (title.Contains("Dane") || title.Contains("wykres") || title.Contains("diagram"))
+        {
+            return "Misja detektywa: znajdź wskazówki w danych i odkryj, co wydarzyło się najczęściej.";
+        }
+
+        return grade <= 3
+            ? "Misja odkrywcy: rozwiąż każde zadanie i pokaż, jak doszedłeś do wyniku."
+            : "Wyzwanie matematyczne: wybierz najlepszą strategię, policz i sprawdź, czy wynik ma sens.";
     }
 
     private static (string Explanation, string Examples, string Practice, string Answers) GetMathLessonPlan(int grade, string title)
