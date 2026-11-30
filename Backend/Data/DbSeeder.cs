@@ -190,7 +190,7 @@ public static class DbSeeder
 
             gradeCourse.Title = title;
             gradeCourse.Description =
-                $"Matematyka dla klasy {grade.Grade}: 10 lekcji, praktyczne wyzwania i przykłady krok po kroku.";
+                $"Kompletny program matematyki dla klasy {grade.Grade}: 20 poziomów, praktyczne wyzwania i przykłady krok po kroku.";
             gradeCourse.Category = "Matematyka";
             gradeCourse.ImageUrl = null;
             gradeCourses.Add(grade.Grade, gradeCourse);
@@ -201,24 +201,61 @@ public static class DbSeeder
         foreach (var grade in grades)
         {
             var gradeCourse = gradeCourses[grade.Grade];
-            for (var lessonIndex = 0; lessonIndex < grade.Lessons.Length; lessonIndex++)
+            var lessonTopics = grade.Lessons
+                .Select(lesson => new MathLessonTopic(
+                    lesson.Item1,
+                    lesson.Item2,
+                    lesson.Item3,
+                    null,
+                    null))
+                .Concat(MathCurriculumExtensions.ForGrade(grade.Grade)
+                    .Select(lesson => new MathLessonTopic(
+                        lesson.Title,
+                        lesson.Description,
+                        lesson.Example,
+                        lesson.Practice,
+                        lesson.Answers)))
+                .ToArray();
+
+            for (var lessonIndex = 0; lessonIndex < lessonTopics.Length; lessonIndex++)
             {
-                var lesson = grade.Lessons[lessonIndex];
+                var lesson = lessonTopics[lessonIndex];
                 var localOrder = lessonIndex + 1;
-                var oldOrder = (grade.Grade - 1) * 10 + localOrder;
-                var existingLesson =
-                    combinedCourse?.Lessons.SingleOrDefault(
-                        value => value.Order == oldOrder) ??
-                    gradeCourse.Lessons.SingleOrDefault(
-                        value => value.Order == localOrder);
-                var lessonPlan = GetMathLessonPlan(grade.Grade, lesson.Item1);
-                var mission = GetMathMission(grade.Grade, lesson.Item1);
+                var legacyLessonIndex = Array.FindIndex(
+                    grade.Lessons,
+                    value => value.Item1 == lesson.Title);
+                var legacyOrder = legacyLessonIndex >= 0
+                    ? (grade.Grade - 1) * 10 + legacyLessonIndex + 1
+                    : 0;
+                var existingLesson = gradeCourse.Lessons.FirstOrDefault(
+                    value => value.Title.EndsWith(
+                        $": {lesson.Title}",
+                        StringComparison.Ordinal));
+                existingLesson ??= legacyOrder > 0
+                    ? combinedCourse?.Lessons.SingleOrDefault(
+                        value => value.Order == legacyOrder)
+                    : null;
+                if (existingLesson is not null &&
+                    combinedCourse?.Lessons.Contains(existingLesson) == true)
+                {
+                    combinedCourse.Lessons.Remove(existingLesson);
+                    gradeCourse.Lessons.Add(existingLesson);
+                }
+
+                var lessonPlan = lesson.Practice is null
+                    ? GetMathLessonPlan(grade.Grade, lesson.Title)
+                    : (
+                        Explanation: $"Przeanalizuj przykład i wybierz sposób, który pomoże rozwiązać podobne zadanie: {lesson.Example}",
+                        Examples: lesson.Example,
+                        Practice: lesson.Practice,
+                        Answers: lesson.Answers ?? string.Empty);
+                var mission = GetMathMission(grade.Grade, lesson.Title);
                 var content = $$"""
                 ## Cel lekcji
-                {{lesson.Item2}}
+                {{lesson.Description}}
 
                 ## Co musisz zrozumieć
-                {{lesson.Item3}}
+                {{lesson.Example}}
 
                 {{lessonPlan.Explanation}}
 
@@ -241,20 +278,28 @@ public static class DbSeeder
                 {
                     existingLesson.CourseId = gradeCourse.Id;
                     existingLesson.Order = localOrder;
-                    existingLesson.Title = $"Lekcja {localOrder}: {lesson.Item1}";
-                    existingLesson.Description = lesson.Item2;
+                    existingLesson.Title = $"Lekcja {localOrder}: {lesson.Title}";
+                    existingLesson.Description = lesson.Description;
                     existingLesson.Content = content;
                 }
                 else
                 {
                     gradeCourse.Lessons.Add(new Lesson
                     {
-                        Title = $"Lekcja {localOrder}: {lesson.Item1}",
-                        Description = lesson.Item2,
+                        Title = $"Lekcja {localOrder}: {lesson.Title}",
+                        Description = lesson.Description,
                         Content = content,
                         Order = localOrder
                     });
                 }
+            }
+
+            var extraLessons = gradeCourse.Lessons
+                .Where(value => value.Order > lessonTopics.Length)
+                .ToList();
+            if (extraLessons.Count > 0)
+            {
+                db.Lessons.RemoveRange(extraLessons);
             }
         }
 
@@ -271,6 +316,13 @@ public static class DbSeeder
 
         await db.SaveChangesAsync();
     }
+
+    private sealed record MathLessonTopic(
+        string Title,
+        string Description,
+        string Example,
+        string? Practice,
+        string? Answers);
 
     private static string GetMathMission(int grade, string title)
     {

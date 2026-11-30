@@ -227,6 +227,35 @@ export function CoursePage({
     course.id >= 0
     || (trialAccess?.hasAccess === true && !purchaseConfirmed);
 
+  function renderLessonCard(lesson: Lesson) {
+    return (
+      <article
+        key={lesson.id}
+        className={`lesson-card${mathGrade ? " math-lesson-card" : ""}`}
+        onClick={() => onLessonClick(lesson.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onLessonClick(lesson.id);
+          }
+        }}
+      >
+        <div className="lesson-number">
+          {String(lesson.order).padStart(2, "0")}
+        </div>
+
+        <div className="lesson-content">
+          <h3>{lesson.title}</h3>
+          {lesson.description && <p>{lesson.description}</p>}
+        </div>
+
+        <div className="lesson-arrow">→</div>
+      </article>
+    );
+  }
+
   return (
     <main className={`container course-page${mathGrade ? " math-course-page" : ""}`}>
       <button
@@ -436,7 +465,7 @@ export function CoursePage({
             </div>
             {mathGrade > 0 && (
               <span className="math-lesson-count">
-                {lessons.length} krótkich lekcji
+                {lessons.length} poziomów nauki
               </span>
             )}
           </div>
@@ -464,41 +493,49 @@ export function CoursePage({
           {!loading &&
             !error &&
             lessons.length > 0 && (
-              <div className={`lessons-list${mathGrade ? " math-lessons-grid" : ""}`}>
-                {lessons.map((lesson) => (
-                  <article
-                    key={lesson.id}
-                    className={`lesson-card${mathGrade ? " math-lesson-card" : ""}`}
-                    onClick={() => onLessonClick(lesson.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" ||
-                        event.key === " "
-                      ) {
-                        onLessonClick(lesson.id);
-                      }
-                    }}
-                  >
-                    <div className="lesson-number">
-                      {String(lesson.order).padStart(2, "0")}
-                    </div>
+              mathGrade ? (
+                <div className="math-curriculum">
+                  {Array.from(
+                    { length: Math.ceil(lessons.length / 10) },
+                    (_, stageIndex) => {
+                      const stageLessons = lessons.slice(
+                        stageIndex * 10,
+                        (stageIndex + 1) * 10
+                      );
 
-                    <div className="lesson-content">
-                      <h3>{lesson.title}</h3>
-
-                      {lesson.description && (
-                        <p>{lesson.description}</p>
-                      )}
-                    </div>
-
-                    <div className="lesson-arrow">
-                      →
-                    </div>
-                  </article>
-                ))}
-              </div>
+                      return (
+                        <section
+                          className="math-curriculum-stage"
+                          key={stageIndex}
+                        >
+                          <div className="math-curriculum-stage-heading">
+                            <div>
+                              <span className="math-section-kicker">
+                                ETAP {stageIndex + 1}
+                              </span>
+                              <h3>
+                                {stageIndex === 0
+                                  ? "Podstawa programu"
+                                  : "Rozszerzenie i zastosowanie"}
+                              </h3>
+                            </div>
+                            <span className="math-lesson-count">
+                              Poziomy {stageLessons[0]?.order}–{stageLessons.at(-1)?.order}
+                            </span>
+                          </div>
+                          <div className="math-lessons-grid">
+                            {stageLessons.map(renderLessonCard)}
+                          </div>
+                        </section>
+                      );
+                    }
+                  )}
+                </div>
+              ) : (
+                <div className="lessons-list">
+                  {lessons.map(renderLessonCard)}
+                </div>
+              )
             )}
         </section>
       )}

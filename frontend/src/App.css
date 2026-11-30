@@ -2359,6 +2359,29 @@ body {
   gap: 0.8rem;
 }
 
+.math-curriculum {
+  display: grid;
+  gap: 2rem;
+}
+
+.math-curriculum-stage {
+  min-width: 0;
+}
+
+.math-curriculum-stage-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.math-curriculum-stage-heading h3 {
+  margin: 0;
+  color: #e8f7ff;
+  font-size: 1.15rem;
+}
+
 .math-lesson-card {
   min-height: 112px;
   align-items: flex-start;
@@ -2530,6 +2553,10 @@ body {
   color: #183247 !important;
 }
 
+:root[data-theme="light"] .math-curriculum-stage-heading h3 {
+  color: #183247;
+}
+
 :root[data-theme="light"] .math-section-kicker,
 :root[data-theme="light"] .math-lesson-count {
   color: #49677d;
@@ -2596,6 +2623,10 @@ body {
   }
 
   .math-lessons-heading {
+    align-items: flex-start;
+  }
+
+  .math-curriculum-stage-heading {
     align-items: flex-start;
   }
 
