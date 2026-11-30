@@ -252,6 +252,10 @@ public static class DbSeeder
                         Examples: lesson.Example,
                         Practice: lesson.Practice,
                         Answers: lesson.Answers ?? string.Empty);
+                var teaching = MathLessonTeaching.ForLesson(
+                    grade.Grade,
+                    lesson.Title,
+                    lesson.Example);
                 var mission = GetMathMission(grade.Grade, lesson.Title);
                 var content = $$"""
                 ## Cel lekcji
@@ -260,10 +264,14 @@ public static class DbSeeder
                 ## Co musisz zrozumieć
                 {{lesson.Example}}
 
+                {{teaching.Intuition}}
+
                 {{lessonPlan.Explanation}}
 
                 ## Rozwiązane przykłady
                 {{lessonPlan.Examples}}
+
+                {{teaching.Examples}}
 
                 ## 🎯 Twoja misja
                 {{mission}}
