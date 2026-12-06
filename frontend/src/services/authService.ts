@@ -24,18 +24,30 @@ export async function login(
   email: string,
   password: string
 ): Promise<AuthResponse> {
-  const response = await fetch(`${API_URL}/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      email,
-      password,
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    });
+  } catch {
+    throw new Error(
+      "Nie można połączyć się z backendem. Sprawdź, czy serwer działa, i spróbuj ponownie."
+    );
+  }
 
   if (!response.ok) {
+    if (response.status >= 500) {
+      throw new Error(
+        "Backend nie może teraz obsłużyć logowania. Sprawdź, czy baza danych działa."
+      );
+    }
     throw new Error("Nieprawidłowy email lub hasło.");
   }
 
