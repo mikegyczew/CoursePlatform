@@ -321,8 +321,12 @@ public class AuthService
         CancellationToken cancellationToken
     )
     {
-        var allowedSubject = _configuration["PortfolioHubSso:AllowedSubject"]
-            ?? "TestUser";
+        var configuredSubject = _configuration[
+            "PortfolioHubSso:AllowedSubject"
+        ];
+        var allowedSubject = string.IsNullOrWhiteSpace(configuredSubject)
+            ? "TestUser"
+            : configuredSubject.Trim();
         var configuredEmail = _configuration[
             "PortfolioHubSso:DemoUserEmail"
         ]?.Trim();

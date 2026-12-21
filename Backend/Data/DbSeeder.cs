@@ -1,5 +1,7 @@
+using System.Security.Cryptography;
 using Backend.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace Backend.Data;
 
@@ -51,6 +53,47 @@ public static class DbSeeder
         await EnsureKoreanCourseAsync(db);
         await EnsureMathCoursesAsync(db);
         await SeedKoreanVocabularyForAllUsersAsync(db);
+    }
+
+    public static async Task<bool> EnsurePortfolioHubSsoUserAsync(
+        CourseDbContext db,
+        IConfiguration configuration
+    )
+    {
+        var configuredSubject = configuration[
+            "PortfolioHubSso:AllowedSubject"
+        ];
+        var subject = string.IsNullOrWhiteSpace(configuredSubject)
+            ? "TestUser"
+            : configuredSubject.Trim();
+        var configuredEmail = configuration[
+            "PortfolioHubSso:DemoUserEmail"
+        ];
+        var email = string.IsNullOrWhiteSpace(configuredEmail)
+            ? subject.Contains('@', StringComparison.Ordinal)
+                ? subject.ToLowerInvariant()
+                : "testuser@courseplatform.local"
+            : configuredEmail.Trim().ToLowerInvariant();
+
+        var emailExists = await db.Users.AnyAsync(user => user.Email == email);
+        var subjectExists = await db.Users.AnyAsync(user => user.Name == subject);
+        if (emailExists || (string.IsNullOrWhiteSpace(configuredEmail) && subjectExists))
+        {
+            return false;
+        }
+
+        var randomPassword = Convert.ToHexString(
+            RandomNumberGenerator.GetBytes(32)
+        );
+        db.Users.Add(new User
+        {
+            Email = email,
+            Name = subject,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(randomPassword),
+            EmailConfirmed = true
+        });
+        await db.SaveChangesAsync();
+        return true;
     }
 
     private static async Task EnsureMathCoursesAsync(CourseDbContext db)

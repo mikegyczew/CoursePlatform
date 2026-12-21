@@ -180,6 +180,12 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<CourseDbContext>();
     db.Database.Migrate();
     await DbSeeder.SeedAsync(db);
+    if (await DbSeeder.EnsurePortfolioHubSsoUserAsync(db, builder.Configuration))
+    {
+        app.Logger.LogInformation(
+            "Seeded the configured Portfolio Hub SSO demo account."
+        );
+    }
 }
 
 app.MapGet("/", () => Results.Ok(new

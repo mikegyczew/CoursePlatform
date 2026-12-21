@@ -147,6 +147,61 @@ public sealed class PortfolioHubSsoServiceTests
     }
 
     [Fact]
+    public async Task StartupSeedCreatesConfiguredSsoUserAndLoginWorks()
+    {
+        using var secret = SetSecret();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var db = new CourseDbContext(
+            new DbContextOptionsBuilder<CourseDbContext>()
+                .UseSqlite(connection)
+                .Options
+        );
+        await db.Database.EnsureCreatedAsync();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PortfolioHubSso:AllowedSubject"] = "TestUser",
+                ["Jwt:Key"] = "unit-test-jwt-signing-key-not-for-production",
+                ["Jwt:Issuer"] = "CoursePlatform"
+            })
+            .Build();
+
+        Assert.True(await DbSeeder.EnsurePortfolioHubSsoUserAsync(
+            db,
+            configuration
+        ));
+        var user = await db.Users.SingleAsync();
+        Assert.Equal("testuser@courseplatform.local", user.Email);
+        Assert.Equal("TestUser", user.Name);
+        Assert.True(user.EmailConfirmed);
+        Assert.False(await DbSeeder.EnsurePortfolioHubSsoUserAsync(
+            db,
+            configuration
+        ));
+
+        var authService = new AuthService(db, configuration, new TestEmailService());
+        var ssoService = new PortfolioHubSsoService(
+            db,
+            authService,
+            NullLogger<PortfolioHubSsoService>.Instance
+        );
+        var code = await ssoService.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+        Assert.NotNull(code);
+
+        var response = await ssoService.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        );
+        Assert.NotNull(response);
+        Assert.Equal(user.Id, response.UserId);
+        Assert.Equal("User", response.Role);
+    }
+
+    [Fact]
     public async Task RejectsAmbiguousConfiguredTestUserName()
     {
         using var secret = SetSecret();
