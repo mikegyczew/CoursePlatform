@@ -19,6 +19,9 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? "").trim();
 const API_URL = API_BASE
   ? `${API_BASE.replace(/\/$/, "")}/api`
   : "/api";
+const SSO_API_URL = API_BASE
+  ? `${API_BASE.replace(/\/$/, "")}/sso`
+  : "/sso";
 
 export async function login(
   email: string,
@@ -52,6 +55,58 @@ export async function login(
   }
 
   return response.json();
+}
+
+export async function exchangeSsoCode(code: string): Promise<AuthResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${SSO_API_URL}/exchange`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ code }),
+    });
+  } catch {
+    throw new Error(
+      "Nie można połączyć się z backendem. Spróbuj ponownie."
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      response.status >= 500
+        ? "Logowanie SSO jest obecnie niedostępne."
+        : "Kod logowania SSO jest nieprawidłowy lub wygasł."
+    );
+  }
+
+  const data: unknown = await response.json();
+  if (
+    typeof data !== "object"
+    || data === null
+    || !("token" in data)
+    || !("userId" in data)
+    || !("email" in data)
+    || !("name" in data)
+    || !("role" in data)
+    || typeof data.token !== "string"
+    || !data.token
+    || typeof data.userId !== "number"
+    || typeof data.email !== "string"
+    || typeof data.name !== "string"
+    || typeof data.role !== "string"
+  ) {
+    throw new Error("Backend zwrócił nieprawidłowe dane logowania SSO.");
+  }
+
+  return {
+    token: data.token,
+    userId: data.userId,
+    email: data.email,
+    name: data.name,
+    role: data.role,
+  };
 }
 
 export async function register(

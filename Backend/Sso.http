@@ -1,0 +1,23 @@
+@baseUrl = http://127.0.0.1:5156
+
+### Consume a signed Portfolio Hub ticket
+POST {{baseUrl}}/sso/consume
+Content-Type: application/x-www-form-urlencoded
+
+ticket=PASTE_A_SHORT_LIVED_SIGNED_TICKET_HERE
+
+### Exchange the code from the consume redirect (the callback sends this JSON body)
+POST {{baseUrl}}/sso/exchange
+Content-Type: application/json
+
+{
+  "code": "PASTE_THE_ONE_TIME_CODE_HERE"
+}
+
+### Invalid or already-used code
+POST {{baseUrl}}/sso/exchange
+Content-Type: application/json
+
+{
+  "code": "invalid-code"
+}

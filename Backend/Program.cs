@@ -48,6 +48,10 @@ builder.Services.AddDbContext<CourseDbContext>(options =>
 builder.Services.AddScoped<CourseService>();
 builder.Services.AddScoped<LessonService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<
+    IPortfolioHubSsoService,
+    PortfolioHubSsoService
+>();
 builder.Services.AddScoped<LessonProgressService>();
 builder.Services.AddScoped<VocabularyService>();
 builder.Services.AddSingleton<IVocabularyEnrichmentProvider, NoOpVocabularyEnrichmentProvider>();
@@ -95,6 +99,11 @@ builder.Services
     .ValidateOnStart();
 builder.Services.AddHttpClient<IDropboxService, DropboxService>();
 builder.Services.AddScoped<IPaymentService, MockPaymentService>();
+
+var allowedOrigins = builder.Environment.IsDevelopment()
+    ? builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        ?? ["https://courseplatformfront.onrender.com"]
+    : ["https://courseplatformfront.onrender.com"];
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException(
@@ -165,26 +174,12 @@ builder.Services.AddAuthentication(
 
 builder.Services.AddAuthorization();
 
-var allowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>()
-    ?? new[]
-    {
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
-        "http://127.0.0.1:5175",
-        "https://courseplatformfront.onrender.com"
-    };
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
         policy
-            .WithOrigins(allowedOrigins)
+        .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod();
     });

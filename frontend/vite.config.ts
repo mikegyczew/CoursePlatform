@@ -13,6 +13,10 @@ export default defineConfig({
         target: 'http://127.0.0.1:5156',
         changeOrigin: true,
       },
+      '/sso': {
+        target: 'http://127.0.0.1:5156',
+        changeOrigin: true,
+      },
     },
   },
 })

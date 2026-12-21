@@ -24,6 +24,10 @@ public class CourseDbContext : DbContext
         Set<PendingRegistration>();
     public DbSet<PasswordResetToken> PasswordResetTokens =>
         Set<PasswordResetToken>();
+    public DbSet<SsoTicketReplay> SsoTicketReplays =>
+        Set<SsoTicketReplay>();
+    public DbSet<SsoExchangeCode> SsoExchangeCodes =>
+        Set<SsoExchangeCode>();
     public DbSet<VocabularyItem> VocabularyItems => Set<VocabularyItem>();
     public DbSet<VocabularyCategory> VocabularyCategories => Set<VocabularyCategory>();
     public DbSet<VocabularyItemCategory> VocabularyItemCategories => Set<VocabularyItemCategory>();
@@ -99,6 +103,18 @@ public class CourseDbContext : DbContext
         modelBuilder.Entity<PasswordResetToken>()
             .HasIndex(token => token.UserId)
             .IsUnique();
+
+        modelBuilder.Entity<SsoTicketReplay>()
+            .HasKey(replay => replay.TicketIdHash);
+
+        modelBuilder.Entity<SsoExchangeCode>()
+            .HasKey(code => code.CodeHash);
+
+        modelBuilder.Entity<SsoExchangeCode>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(code => code.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<PasswordResetToken>()
             .HasOne(token => token.User)

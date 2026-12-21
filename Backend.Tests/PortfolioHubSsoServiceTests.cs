@@ -1,0 +1,293 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using System.Text;
+using Backend.Data;
+using Backend.Models;
+using Backend.Services;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Backend.Tests;
+
+public sealed class PortfolioHubSsoServiceTests
+{
+    private const string TestSecret =
+        "unit-test-only-secret-not-for-production-123456";
+
+    [Fact]
+    public async Task ValidTicketExchangesForExistingDemoUserSession()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+
+        Assert.NotNull(code);
+        var response = await harness.Sso.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        );
+        Assert.NotNull(response);
+        Assert.Equal(harness.User.Id, response.UserId);
+        Assert.Equal(harness.User.Email, response.Email);
+        Assert.Equal(harness.User.Name, response.Name);
+        Assert.Equal("User", response.Role);
+        Assert.False(string.IsNullOrWhiteSpace(response.Token));
+    }
+
+    [Fact]
+    public async Task RejectsTicketWithInvalidSignature()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(signingKey: "different-test-secret-012345678901234"),
+            CancellationToken.None
+        );
+
+        Assert.Null(code);
+    }
+
+    [Theory]
+    [InlineData("OtherIssuer", "course-platform")]
+    [InlineData("PortfolioHub", "other-audience")]
+    public async Task RejectsTicketWithInvalidIssuerOrAudience(
+        string issuer,
+        string audience
+    )
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(issuer: issuer, audience: audience),
+            CancellationToken.None
+        );
+
+        Assert.Null(code);
+    }
+
+    [Fact]
+    public async Task RejectsExpiredTicket()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(
+                issuedAt: DateTimeOffset.UtcNow.AddMinutes(-2),
+                expiresAt: DateTimeOffset.UtcNow.AddMinutes(-1)
+            ),
+            CancellationToken.None
+        );
+
+        Assert.Null(code);
+    }
+
+    [Fact]
+    public async Task RejectsUnconfiguredUser()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(subject: "unconfigured@example.invalid"),
+            CancellationToken.None
+        );
+
+        Assert.Null(code);
+    }
+
+    [Fact]
+    public async Task RejectsReusedTicketId()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+        var ticket = CreateTicket(ticketId: "same-ticket-id");
+
+        var firstCode = await harness.Sso.ConsumeTicketAsync(
+            ticket,
+            CancellationToken.None
+        );
+        var secondCode = await harness.Sso.ConsumeTicketAsync(
+            ticket,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(firstCode);
+        Assert.Null(secondCode);
+    }
+
+    [Fact]
+    public async Task ExchangeCodeCanOnlyBeUsedOnce()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+        Assert.NotNull(code);
+
+        Assert.NotNull(await harness.Sso.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        ));
+        Assert.Null(await harness.Sso.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        ));
+    }
+
+    [Fact]
+    public async Task RejectsExpiredExchangeCode()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+        const string expiredCode = "expired-test-code";
+        harness.Db.SsoExchangeCodes.Add(new SsoExchangeCode
+        {
+            CodeHash = Hash(expiredCode),
+            UserId = harness.User.Id,
+            ExpiresAt = DateTime.UtcNow.AddSeconds(-1)
+        });
+        await harness.Db.SaveChangesAsync();
+
+        var response = await harness.Sso.ExchangeCodeAsync(
+            expiredCode,
+            CancellationToken.None
+        );
+
+        Assert.Null(response);
+    }
+
+    private static async Task<Harness> CreateHarnessAsync()
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<CourseDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var db = new CourseDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var user = new User
+        {
+            Email = "demo@courseplatform.local",
+            Name = "Demo User",
+            PasswordHash = "not-used-by-sso",
+            EmailConfirmed = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PortfolioHubSso:AllowedSubject"] = "TestUser",
+                ["PortfolioHubSso:DemoUserEmail"] = user.Email,
+                ["Jwt:Key"] = "unit-test-jwt-signing-key-not-for-production",
+                ["Jwt:Issuer"] = "CoursePlatform"
+            })
+            .Build();
+        var authService = new AuthService(db, configuration, new TestEmailService());
+        var ssoService = new PortfolioHubSsoService(db, authService);
+        return new Harness(connection, db, user, ssoService);
+    }
+
+    private static string CreateTicket(
+        string subject = "TestUser",
+        string ticketId = "test-ticket-id",
+        string issuer = "PortfolioHub",
+        string audience = "course-platform",
+        DateTimeOffset? issuedAt = null,
+        DateTimeOffset? expiresAt = null,
+        string? signingKey = null
+    )
+    {
+        var now = DateTimeOffset.UtcNow;
+        var payload = new JwtPayload
+        {
+            ["iss"] = issuer,
+            ["aud"] = audience,
+            ["sub"] = subject,
+            ["jti"] = ticketId,
+            ["iat"] = (issuedAt ?? now).ToUnixTimeSeconds(),
+            ["exp"] = (expiresAt ?? now.AddSeconds(60)).ToUnixTimeSeconds()
+        };
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(signingKey ?? TestSecret)
+        );
+        var credentials = new SigningCredentials(
+            key,
+            SecurityAlgorithms.HmacSha256
+        );
+        return new JwtSecurityTokenHandler().WriteToken(
+            new JwtSecurityToken(new JwtHeader(credentials), payload)
+        );
+    }
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static IDisposable SetSecret()
+    {
+        var previous = Environment.GetEnvironmentVariable(
+            "PORTFOLIO_HUB_SSO_SECRET"
+        );
+        Environment.SetEnvironmentVariable(
+            "PORTFOLIO_HUB_SSO_SECRET",
+            TestSecret
+        );
+        return new RestoreEnvironmentVariable(
+            "PORTFOLIO_HUB_SSO_SECRET",
+            previous
+        );
+    }
+
+    private sealed class Harness(
+        SqliteConnection connection,
+        CourseDbContext db,
+        User user,
+        PortfolioHubSsoService sso
+    ) : IAsyncDisposable
+    {
+        public CourseDbContext Db { get; } = db;
+
+        public User User { get; } = user;
+
+        public PortfolioHubSsoService Sso { get; } = sso;
+
+        public async ValueTask DisposeAsync()
+        {
+            await Db.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+
+    private sealed class TestEmailService : IEmailService
+    {
+        public bool IsConfigured => false;
+
+        public Task SendAsync(
+            string recipient,
+            string subject,
+            string htmlBody,
+            CancellationToken cancellationToken
+        ) => Task.CompletedTask;
+    }
+
+    private sealed class RestoreEnvironmentVariable(
+        string name,
+        string? value
+    ) : IDisposable
+    {
+        public void Dispose() =>
+            Environment.SetEnvironmentVariable(name, value);
+    }
+}

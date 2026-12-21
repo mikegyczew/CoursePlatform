@@ -316,6 +316,49 @@ public class AuthService
         return CreateAuthResponse(user);
     }
 
+    public async Task<User?> FindPortfolioHubSsoUserAsync(
+        string subject,
+        CancellationToken cancellationToken
+    )
+    {
+        var demoEmail = _configuration["PortfolioHubSso:DemoUserEmail"]
+            ?? "demo@courseplatform.local";
+        var allowedSubject = _configuration["PortfolioHubSso:AllowedSubject"]
+            ?? "TestUser";
+
+        if (
+            !string.Equals(subject, allowedSubject, StringComparison.Ordinal)
+            && !string.Equals(subject, demoEmail, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return null;
+        }
+
+        var email = demoEmail.Trim().ToLowerInvariant();
+        return await _dbContext.Users.FirstOrDefaultAsync(
+            user => user.Email == email && user.EmailConfirmed,
+            cancellationToken
+        );
+    }
+
+    public async Task<AuthResponseDto?> CreatePortfolioHubSsoAuthResponseAsync(
+        int userId,
+        CancellationToken cancellationToken
+    )
+    {
+        var demoEmail = (_configuration["PortfolioHubSso:DemoUserEmail"]
+            ?? "demo@courseplatform.local").Trim().ToLowerInvariant();
+        var user = await _dbContext.Users.FirstOrDefaultAsync(
+            item =>
+                item.Id == userId
+                && item.Email == demoEmail
+                && item.EmailConfirmed,
+            cancellationToken
+        );
+
+        return user is null ? null : CreateAuthResponse(user);
+    }
+
     private AuthResponseDto CreateAuthResponse(
         User user,
         string role = "User"

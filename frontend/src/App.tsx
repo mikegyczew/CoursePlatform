@@ -5,6 +5,7 @@ import { CourseCard } from "./components/CourseCard";
 import { CoursePage } from "./pages/CoursePage";
 import { LessonPage } from "./pages/LessonPage";
 import { LoginPage } from "./pages/LoginPage";
+import { SsoCallbackPage } from "./pages/SsoCallbackPage";
 import { AdminPage } from "./pages/AdminPage";
 import { VocabularyPage } from "./pages/VocabularyPage";
 import { VocabularyStudyPage } from "./pages/VocabularyStudyPage";
@@ -139,7 +140,10 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) {
+    if (
+      !loggedIn
+      || window.location.pathname === "/sso/callback"
+    ) {
       return;
     }
 
@@ -157,6 +161,17 @@ function App() {
 
     loadCourses();
   }, [loggedIn]);
+
+  if (window.location.pathname === "/sso/callback") {
+    return (
+      <SsoCallbackPage
+        onLogin={() => {
+          window.history.replaceState({}, "", "/");
+          setLoggedIn(true);
+        }}
+      />
+    );
+  }
 
   if (!loggedIn) {
     return (

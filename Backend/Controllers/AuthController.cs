@@ -144,6 +144,7 @@ public class AuthController : ControllerBase
             );
         }
 
+        Response.Headers.CacheControl = "no-store";
         return Ok(result);
     }
 
