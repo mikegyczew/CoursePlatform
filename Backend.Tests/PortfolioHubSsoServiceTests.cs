@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
@@ -91,6 +92,20 @@ public sealed class PortfolioHubSsoServiceTests
         );
 
         Assert.Null(code);
+    }
+
+    [Fact]
+    public async Task AcceptsNumericDateClaimsEncodedAsIntegerStrings()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(numericDatesAsStrings: true),
+            CancellationToken.None
+        );
+
+        Assert.NotNull(code);
     }
 
     [Fact]
@@ -270,18 +285,25 @@ public sealed class PortfolioHubSsoServiceTests
         string audience = "course-platform",
         DateTimeOffset? issuedAt = null,
         DateTimeOffset? expiresAt = null,
-        string? signingKey = null
+        string? signingKey = null,
+        bool numericDatesAsStrings = false
     )
     {
         var now = DateTimeOffset.UtcNow;
+        var issuedAtSeconds = (issuedAt ?? now).ToUnixTimeSeconds();
+        var expiresAtSeconds = (expiresAt ?? now.AddSeconds(60)).ToUnixTimeSeconds();
         var payload = new JwtPayload
         {
             ["iss"] = issuer,
             ["aud"] = audience,
             ["sub"] = subject,
             ["jti"] = ticketId,
-            ["iat"] = (issuedAt ?? now).ToUnixTimeSeconds(),
-            ["exp"] = (expiresAt ?? now.AddSeconds(60)).ToUnixTimeSeconds()
+            ["iat"] = numericDatesAsStrings
+                ? issuedAtSeconds.ToString(CultureInfo.InvariantCulture)
+                : issuedAtSeconds,
+            ["exp"] = numericDatesAsStrings
+                ? expiresAtSeconds.ToString(CultureInfo.InvariantCulture)
+                : expiresAtSeconds
         };
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(signingKey ?? TestSecret)

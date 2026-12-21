@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
@@ -38,17 +39,18 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
             return null;
         }
 
-        var (subject, ticketId, expiresAt) = ValidateTicket(ticket);
-        if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(ticketId))
+        var validation = ValidateTicket(ticket);
+        if (!validation.IsValid)
         {
             _logger.LogWarning(
-                "Portfolio Hub SSO rejected a ticket because JWT validation failed."
+                "Portfolio Hub SSO rejected a ticket: JWT validation failed ({Reason}).",
+                validation.FailureReason
             );
             return null;
         }
 
         var user = await _authService.FindPortfolioHubSsoUserAsync(
-            subject,
+            validation.Subject!,
             cancellationToken
         );
         if (user is null)
@@ -60,7 +62,7 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         }
 
         var now = DateTime.UtcNow;
-        var ticketIdHash = Hash(ticketId);
+        var ticketIdHash = Hash(validation.TicketId!);
         await _dbContext.SsoTicketReplays
             .Where(item => item.ExpiresAt <= now)
             .ExecuteDeleteAsync(cancellationToken);
@@ -68,7 +70,7 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         var inserted = await _dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO "SsoTicketReplays" ("TicketIdHash", "ExpiresAt")
-            VALUES ({ticketIdHash}, {expiresAt.Add(ClockSkew)})
+            VALUES ({ticketIdHash}, {validation.ExpiresAt.Add(ClockSkew)})
             ON CONFLICT ("TicketIdHash") DO NOTHING
             """,
             cancellationToken
@@ -135,8 +137,7 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         );
     }
 
-    private static (string Subject, string TicketId, DateTime ExpiresAt)
-        ValidateTicket(string ticket)
+    private static TicketValidationResult ValidateTicket(string ticket)
     {
         var secret = Environment.GetEnvironmentVariable(
             "PORTFOLIO_HUB_SSO_SECRET"
@@ -177,23 +178,36 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
                 out var validatedToken
             );
 
-            if (
-                validatedToken is not JwtSecurityToken jwt
-                || !string.Equals(
+            if (validatedToken is not JwtSecurityToken jwt)
+            {
+                return TicketValidationResult.Rejected("unexpected_token_type");
+            }
+
+            if (!string.Equals(
                     jwt.Header.Alg,
                     SecurityAlgorithms.HmacSha256,
                     StringComparison.Ordinal
-                )
-                || !string.Equals(jwt.Issuer, "PortfolioHub", StringComparison.Ordinal)
-                || jwt.Audiences.Count() != 1
+                ))
+            {
+                return TicketValidationResult.Rejected("unexpected_algorithm");
+            }
+
+            if (!string.Equals(jwt.Issuer, "PortfolioHub", StringComparison.Ordinal))
+            {
+                return TicketValidationResult.Rejected("unexpected_issuer");
+            }
+
+            var audiences = jwt.Audiences.ToArray();
+            if (
+                audiences.Length != 1
                 || !string.Equals(
-                    jwt.Audiences.Single(),
+                    audiences[0],
                     "course-platform",
                     StringComparison.Ordinal
                 )
             )
             {
-                return default;
+                return TicketValidationResult.Rejected("unexpected_audience");
             }
 
             var subject = principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
@@ -207,7 +221,7 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
                 || !TryReadNumericDate(expiresAtValue, out var expiresAtSeconds)
             )
             {
-                return default;
+                return TicketValidationResult.Rejected("missing_or_invalid_claim");
             }
 
             var issuedAt = DateTimeOffset.FromUnixTimeSeconds(issuedAtSeconds);
@@ -220,10 +234,14 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
                 || expiresAt - issuedAt > MaximumTicketLifetime
             )
             {
-                return default;
+                return TicketValidationResult.Rejected("invalid_ticket_lifetime");
             }
 
-            return (subject, ticketId, expiresAt.UtcDateTime);
+            return TicketValidationResult.Accepted(
+                subject,
+                ticketId,
+                expiresAt.UtcDateTime
+            );
         }
         catch (Exception exception) when (
             exception is SecurityTokenException
@@ -231,7 +249,7 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
             or FormatException
         )
         {
-            return default;
+            return TicketValidationResult.Rejected(exception.GetType().Name);
         }
     }
 
@@ -245,6 +263,13 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
             case int intValue:
                 seconds = intValue;
                 return true;
+            case string stringValue:
+                return long.TryParse(
+                    stringValue,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out seconds
+                );
             default:
                 seconds = 0;
                 return false;
@@ -261,4 +286,23 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(value))
         );
+
+    private sealed record TicketValidationResult(
+        string? Subject,
+        string? TicketId,
+        DateTime ExpiresAt,
+        string? FailureReason
+    )
+    {
+        public bool IsValid => FailureReason is null;
+
+        public static TicketValidationResult Accepted(
+            string subject,
+            string ticketId,
+            DateTime expiresAt
+        ) => new(subject, ticketId, expiresAt, null);
+
+        public static TicketValidationResult Rejected(string reason) =>
+            new(null, null, default, reason);
+    }
 }
