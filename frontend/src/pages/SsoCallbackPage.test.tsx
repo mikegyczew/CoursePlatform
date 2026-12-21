@@ -12,6 +12,26 @@ afterEach(() => {
 });
 
 describe("SSO callback", () => {
+  it("shows a clear error for a ticket rejected by the backend", async () => {
+    window.history.replaceState({}, "", "/sso/callback?error=sso_failed");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const onLogin = vi.fn();
+
+    const { findByRole } = render(
+      <SsoCallbackPage onLogin={onLogin} />
+    );
+
+    const error = await findByRole("alert");
+    expect(error.textContent).toContain(
+      "Nie udało się potwierdzić logowania w Portfolio Hub."
+    );
+    expect(window.location.pathname).toBe("/");
+    expect(window.location.search).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+
   it("shows a clear error for an invalid code without saving a partial session", async () => {
     window.history.replaceState({}, "", "/sso/callback?code=invalid-code");
     const fetchMock = vi.fn().mockResolvedValue(

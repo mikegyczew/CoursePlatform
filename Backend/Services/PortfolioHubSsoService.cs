@@ -15,14 +15,17 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
     private static readonly TimeSpan MaximumTicketLifetime = TimeSpan.FromSeconds(60);
     private readonly CourseDbContext _dbContext;
     private readonly AuthService _authService;
+    private readonly ILogger<PortfolioHubSsoService> _logger;
 
     public PortfolioHubSsoService(
         CourseDbContext dbContext,
-        AuthService authService
+        AuthService authService,
+        ILogger<PortfolioHubSsoService> logger
     )
     {
         _dbContext = dbContext;
         _authService = authService;
+        _logger = logger;
     }
 
     public async Task<string?> ConsumeTicketAsync(
@@ -36,12 +39,23 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         }
 
         var (subject, ticketId, expiresAt) = ValidateTicket(ticket);
+        if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(ticketId))
+        {
+            _logger.LogWarning(
+                "Portfolio Hub SSO rejected a ticket because JWT validation failed."
+            );
+            return null;
+        }
+
         var user = await _authService.FindPortfolioHubSsoUserAsync(
             subject,
             cancellationToken
         );
         if (user is null)
         {
+            _logger.LogWarning(
+                "Portfolio Hub SSO rejected a ticket because it did not match one unique, configured, confirmed account."
+            );
             return null;
         }
 
@@ -61,6 +75,9 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
         );
         if (inserted != 1)
         {
+            _logger.LogWarning(
+                "Portfolio Hub SSO rejected a previously used ticket identifier."
+            );
             return null;
         }
 

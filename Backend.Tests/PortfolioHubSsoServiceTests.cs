@@ -7,7 +7,10 @@ using Backend.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
+
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
 
 namespace Backend.Tests;
 
@@ -105,6 +108,55 @@ public sealed class PortfolioHubSsoServiceTests
     }
 
     [Fact]
+    public async Task FindsConfiguredTestUserByNameWhenNoEmailIsConfigured()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync(
+            userName: "TestUser",
+            configureDemoEmail: false
+        );
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+
+        Assert.NotNull(code);
+        var response = await harness.Sso.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        );
+        Assert.NotNull(response);
+        Assert.Equal(harness.User.Id, response.UserId);
+        Assert.Equal("User", response.Role);
+    }
+
+    [Fact]
+    public async Task RejectsAmbiguousConfiguredTestUserName()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync(
+            userName: "TestUser",
+            configureDemoEmail: false
+        );
+        harness.Db.Users.Add(new User
+        {
+            Email = "second-test-user@example.invalid",
+            Name = "TestUser",
+            PasswordHash = "not-used-by-sso",
+            EmailConfirmed = true
+        });
+        await harness.Db.SaveChangesAsync();
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+
+        Assert.Null(code);
+    }
+
+    [Fact]
     public async Task RejectsReusedTicketId()
     {
         using var secret = SetSecret();
@@ -167,7 +219,10 @@ public sealed class PortfolioHubSsoServiceTests
         Assert.Null(response);
     }
 
-    private static async Task<Harness> CreateHarnessAsync()
+    private static async Task<Harness> CreateHarnessAsync(
+        string userName = "Demo User",
+        bool configureDemoEmail = true
+    )
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -179,7 +234,7 @@ public sealed class PortfolioHubSsoServiceTests
         var user = new User
         {
             Email = "demo@courseplatform.local",
-            Name = "Demo User",
+            Name = userName,
             PasswordHash = "not-used-by-sso",
             EmailConfirmed = true
         };
@@ -190,13 +245,21 @@ public sealed class PortfolioHubSsoServiceTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["PortfolioHubSso:AllowedSubject"] = "TestUser",
-                ["PortfolioHubSso:DemoUserEmail"] = user.Email,
                 ["Jwt:Key"] = "unit-test-jwt-signing-key-not-for-production",
                 ["Jwt:Issuer"] = "CoursePlatform"
             })
             .Build();
+        if (configureDemoEmail)
+        {
+            configuration["PortfolioHubSso:DemoUserEmail"] = user.Email;
+        }
+
         var authService = new AuthService(db, configuration, new TestEmailService());
-        var ssoService = new PortfolioHubSsoService(db, authService);
+        var ssoService = new PortfolioHubSsoService(
+            db,
+            authService,
+            NullLogger<PortfolioHubSsoService>.Instance
+        );
         return new Harness(connection, db, user, ssoService);
     }
 

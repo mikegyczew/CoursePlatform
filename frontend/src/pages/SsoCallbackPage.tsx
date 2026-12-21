@@ -10,11 +10,16 @@ interface SsoCallbackPageProps {
 
 export function SsoCallbackPage({ onLogin }: SsoCallbackPageProps) {
   const started = useRef(false);
-  const [error, setError] = useState<string | null>(() =>
-    new URL(window.location.href).searchParams.has("code")
+  const [error, setError] = useState<string | null>(() => {
+    const callbackUrl = new URL(window.location.href);
+    if (callbackUrl.searchParams.has("error")) {
+      return "Nie udało się potwierdzić logowania w Portfolio Hub. Wróć do Hub i spróbuj ponownie.";
+    }
+
+    return callbackUrl.searchParams.has("code")
       ? null
-      : "Brakuje jednorazowego kodu logowania SSO."
-  );
+      : "Brakuje jednorazowego kodu logowania SSO.";
+  });
 
   useEffect(() => {
     if (started.current) {
@@ -24,9 +29,10 @@ export function SsoCallbackPage({ onLogin }: SsoCallbackPageProps) {
 
     const callbackUrl = new URL(window.location.href);
     const code = callbackUrl.searchParams.get("code");
+    const hasError = callbackUrl.searchParams.has("error");
     window.history.replaceState({}, "", "/");
 
-    if (!code) {
+    if (!code || hasError) {
       return;
     }
 

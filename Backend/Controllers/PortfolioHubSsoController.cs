@@ -37,11 +37,7 @@ public sealed class PortfolioHubSsoController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         if (string.IsNullOrWhiteSpace(ticket))
         {
-            return BadRequest(new ProblemDetails
-            {
-                Status = StatusCodes.Status400BadRequest,
-                Title = "Brakuje biletu SSO."
-            });
+            return RedirectToSsoError();
         }
 
         try
@@ -52,11 +48,7 @@ public sealed class PortfolioHubSsoController : ControllerBase
             );
             if (code is null)
             {
-                return Unauthorized(new ProblemDetails
-                {
-                    Status = StatusCodes.Status401Unauthorized,
-                    Title = "Bilet SSO jest nieprawidłowy, wygasł lub został już użyty."
-                });
+                return RedirectToSsoError();
             }
 
             return Redirect($"{GetCallbackUrl()}?code={Uri.EscapeDataString(code)}");
@@ -73,6 +65,9 @@ public sealed class PortfolioHubSsoController : ControllerBase
             );
         }
     }
+
+    private IActionResult RedirectToSsoError() =>
+        Redirect($"{GetCallbackUrl()}?error=sso_failed");
 
     [HttpPost("exchange")]
     [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]

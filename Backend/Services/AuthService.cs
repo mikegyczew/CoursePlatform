@@ -321,24 +321,52 @@ public class AuthService
         CancellationToken cancellationToken
     )
     {
-        var demoEmail = _configuration["PortfolioHubSso:DemoUserEmail"]
-            ?? "demo@courseplatform.local";
         var allowedSubject = _configuration["PortfolioHubSso:AllowedSubject"]
             ?? "TestUser";
+        var configuredEmail = _configuration[
+            "PortfolioHubSso:DemoUserEmail"
+        ]?.Trim();
+        var isAllowedSubject = string.Equals(
+            subject,
+            allowedSubject,
+            StringComparison.Ordinal
+        );
+        var isConfiguredEmail = !string.IsNullOrWhiteSpace(configuredEmail)
+            && string.Equals(
+                subject,
+                configuredEmail,
+                StringComparison.OrdinalIgnoreCase
+            );
 
-        if (
-            !string.Equals(subject, allowedSubject, StringComparison.Ordinal)
-            && !string.Equals(subject, demoEmail, StringComparison.OrdinalIgnoreCase)
-        )
+        if (!isAllowedSubject && !isConfiguredEmail)
         {
             return null;
         }
 
-        var email = demoEmail.Trim().ToLowerInvariant();
-        return await _dbContext.Users.FirstOrDefaultAsync(
-            user => user.Email == email && user.EmailConfirmed,
-            cancellationToken
-        );
+        if (!string.IsNullOrWhiteSpace(configuredEmail))
+        {
+            var email = configuredEmail.ToLowerInvariant();
+            return await _dbContext.Users.FirstOrDefaultAsync(
+                user => user.Email == email && user.EmailConfirmed,
+                cancellationToken
+            );
+        }
+
+        if (allowedSubject.Contains('@', StringComparison.Ordinal))
+        {
+            var email = allowedSubject.Trim().ToLowerInvariant();
+            return await _dbContext.Users.FirstOrDefaultAsync(
+                user => user.Email == email && user.EmailConfirmed,
+                cancellationToken
+            );
+        }
+
+        var matchingUsers = await _dbContext.Users
+            .Where(user => user.Name == allowedSubject && user.EmailConfirmed)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+
+        return matchingUsers.Count == 1 ? matchingUsers[0] : null;
     }
 
     public async Task<AuthResponseDto?> CreatePortfolioHubSsoAuthResponseAsync(
@@ -346,13 +374,8 @@ public class AuthService
         CancellationToken cancellationToken
     )
     {
-        var demoEmail = (_configuration["PortfolioHubSso:DemoUserEmail"]
-            ?? "demo@courseplatform.local").Trim().ToLowerInvariant();
         var user = await _dbContext.Users.FirstOrDefaultAsync(
-            item =>
-                item.Id == userId
-                && item.Email == demoEmail
-                && item.EmailConfirmed,
+            item => item.Id == userId && item.EmailConfirmed,
             cancellationToken
         );
 
