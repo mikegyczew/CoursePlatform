@@ -2,9 +2,13 @@ using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
+using Backend.Controllers;
 using Backend.Data;
+using Backend.DTOs;
 using Backend.Models;
 using Backend.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -184,6 +188,7 @@ public sealed class PortfolioHubSsoServiceTests
         var ssoService = new PortfolioHubSsoService(
             db,
             authService,
+            configuration,
             NullLogger<PortfolioHubSsoService>.Instance
         );
         var code = await ssoService.ConsumeTicketAsync(
@@ -243,6 +248,7 @@ public sealed class PortfolioHubSsoServiceTests
         var ssoService = new PortfolioHubSsoService(
             db,
             authService,
+            configuration,
             NullLogger<PortfolioHubSsoService>.Instance
         );
         var code = await ssoService.ConsumeTicketAsync(
@@ -319,6 +325,72 @@ public sealed class PortfolioHubSsoServiceTests
     }
 
     [Fact]
+    public async Task HubPresenceTracksSsoLoginAndLogout()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+
+        Assert.False(await harness.Sso.IsConfiguredUserOnlineAsync(
+            CancellationToken.None
+        ));
+
+        var code = await harness.Sso.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+        Assert.NotNull(code);
+        var auth = await harness.Sso.ExchangeCodeAsync(
+            code,
+            CancellationToken.None
+        );
+        Assert.NotNull(auth);
+        Assert.True(await harness.Sso.IsConfiguredUserOnlineAsync(
+            CancellationToken.None
+        ));
+
+        var tokenId = new JwtSecurityTokenHandler()
+            .ReadJwtToken(auth.Token)
+            .Id;
+        Assert.False(string.IsNullOrWhiteSpace(tokenId));
+        await harness.Sso.EndSessionAsync(tokenId, CancellationToken.None);
+
+        Assert.False(await harness.Sso.IsConfiguredUserOnlineAsync(
+            CancellationToken.None
+        ));
+    }
+
+    [Fact]
+    public async Task StatusEndpointRequiresHubSecretAndReturnsOfflineBeforeLogin()
+    {
+        using var secret = SetSecret();
+        await using var harness = await CreateHarnessAsync();
+        var controller = new PortfolioHubSsoController(
+            harness.Sso,
+            new ConfigurationBuilder().Build(),
+            NullLogger<PortfolioHubSsoController>.Instance
+        )
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext()
+            }
+        };
+
+        Assert.IsType<UnauthorizedResult>(
+            await controller.Status(CancellationToken.None)
+        );
+
+        controller.HttpContext.Request.Headers.Authorization =
+            $"Bearer {TestSecret}";
+        var result = Assert.IsType<OkObjectResult>(
+            await controller.Status(CancellationToken.None)
+        );
+        var status = Assert.IsType<PortfolioHubSsoStatusResponse>(result.Value);
+        Assert.Equal("offline", status.Status);
+        Assert.Equal("no-store", controller.Response.Headers.CacheControl);
+    }
+
+    [Fact]
     public async Task RejectsExpiredExchangeCode()
     {
         using var secret = SetSecret();
@@ -379,6 +451,7 @@ public sealed class PortfolioHubSsoServiceTests
         var ssoService = new PortfolioHubSsoService(
             db,
             authService,
+            configuration,
             NullLogger<PortfolioHubSsoService>.Instance
         );
         return new Harness(connection, db, user, ssoService);

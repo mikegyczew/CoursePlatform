@@ -249,6 +249,27 @@ export function getAuthUser(): AuthUser | null {
 }
 
 export function logout() {
+  const token = getAuthToken();
+  if (token) {
+    void fetch(`${API_URL}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }).then((response) => {
+      if (!response.ok && response.status !== 401) {
+        console.error(
+          "Could not end the backend session; it will expire with the token."
+        );
+      }
+    }).catch((error: unknown) => {
+      console.error(
+        "Could not notify the backend about logout; the session will expire with the token.",
+        error
+      );
+    });
+  }
+
   localStorage.removeItem("authToken");
   localStorage.removeItem("authUser");
 }

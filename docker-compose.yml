@@ -30,6 +30,7 @@ services:
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=courseplatform;Username=courseplatform;Password=${POSTGRES_PASSWORD:-courseplatform_dev_password}
       Jwt__Key: ${JWT_KEY:-CoursePlatformDevelopmentSecretKey1234567890}
       Jwt__Issuer: CoursePlatform
+      PORTFOLIO_HUB_SSO_SECRET: ${PORTFOLIO_HUB_SSO_SECRET:-}
       SuperAdmin__Email: ${SUPERADMIN_EMAIL:-}
       SuperAdmin__Password: ${SUPERADMIN_PASSWORD:-}
       Email__MailjetApiKey: ${EMAIL_MAILJET_API_KEY:-}

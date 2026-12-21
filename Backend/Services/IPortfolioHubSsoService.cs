@@ -13,4 +13,13 @@ public interface IPortfolioHubSsoService
         string code,
         CancellationToken cancellationToken
     );
+
+    Task<bool> IsConfiguredUserOnlineAsync(
+        CancellationToken cancellationToken
+    );
+
+    Task EndSessionAsync(
+        string tokenId,
+        CancellationToken cancellationToken
+    );
 }

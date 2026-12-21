@@ -16,16 +16,19 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
     private static readonly TimeSpan MaximumTicketLifetime = TimeSpan.FromSeconds(60);
     private readonly CourseDbContext _dbContext;
     private readonly AuthService _authService;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<PortfolioHubSsoService> _logger;
 
     public PortfolioHubSsoService(
         CourseDbContext dbContext,
         AuthService authService,
+        IConfiguration configuration,
         ILogger<PortfolioHubSsoService> logger
     )
     {
         _dbContext = dbContext;
         _authService = authService;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -121,6 +124,8 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
             return null;
         }
 
+        await using var transaction = await _dbContext.Database
+            .BeginTransactionAsync(cancellationToken);
         var deleted = await _dbContext.SsoExchangeCodes
             .Where(item =>
                 item.CodeHash == codeHash && item.ExpiresAt > DateTime.UtcNow
@@ -131,10 +136,58 @@ public sealed class PortfolioHubSsoService : IPortfolioHubSsoService
             return null;
         }
 
-        return await _authService.CreatePortfolioHubSsoAuthResponseAsync(
+        var authResponse = await _authService.CreatePortfolioHubSsoAuthResponseAsync(
             exchange.UserId,
             cancellationToken
         );
+        if (authResponse is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return authResponse;
+    }
+
+    public async Task<bool> IsConfiguredUserOnlineAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var configuredSubject = _configuration[
+            "PortfolioHubSso:AllowedSubject"
+        ];
+        var allowedSubject = string.IsNullOrWhiteSpace(configuredSubject)
+            ? "TestUser"
+            : configuredSubject.Trim();
+        var user = await _authService.FindPortfolioHubSsoUserAsync(
+            allowedSubject,
+            cancellationToken
+        );
+        if (user is null)
+        {
+            return false;
+        }
+
+        var now = DateTime.UtcNow;
+        await _dbContext.PortfolioHubSsoSessions
+            .Where(session => session.ExpiresAt <= now)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        return await _dbContext.PortfolioHubSsoSessions.AnyAsync(
+            session => session.UserId == user.Id && session.ExpiresAt > now,
+            cancellationToken
+        );
+    }
+
+    public async Task EndSessionAsync(
+        string tokenId,
+        CancellationToken cancellationToken
+    )
+    {
+        await _dbContext.PortfolioHubSsoSessions
+            .Where(session => session.TokenId == tokenId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     private static TicketValidationResult ValidateTicket(string ticket)

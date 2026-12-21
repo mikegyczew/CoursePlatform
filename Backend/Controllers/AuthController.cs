@@ -10,14 +10,17 @@ namespace Backend.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
+    private readonly IPortfolioHubSsoService _ssoService;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         AuthService authService,
+        IPortfolioHubSsoService ssoService,
         ILogger<AuthController> logger
     )
     {
         _authService = authService;
+        _ssoService = ssoService;
         _logger = logger;
     }
 
@@ -164,5 +167,23 @@ public class AuthController : ControllerBase
 
             Name = User.Identity?.Name
         });
+    }
+
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        var tokenId = User.FindFirst(
+            System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti
+        )?.Value;
+        if (!string.IsNullOrWhiteSpace(tokenId))
+        {
+            await _ssoService.EndSessionAsync(tokenId, cancellationToken);
+        }
+
+        return NoContent();
     }
 }

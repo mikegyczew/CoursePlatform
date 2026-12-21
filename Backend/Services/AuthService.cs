@@ -145,7 +145,7 @@ public class AuthService
         await DbSeeder.SeedUserKoreanVocabularyAsync(_dbContext, user.Id);
         await transaction.CommitAsync(cancellationToken);
 
-        return CreateAuthResponse(user);
+        return await CreateAuthResponse(user, cancellationToken);
     }
 
     public async Task RequestPasswordResetAsync(
@@ -280,7 +280,7 @@ public class AuthService
                 return null;
             }
 
-            return CreateAuthResponse(
+            return await CreateAuthResponse(
                 new User
                 {
                     Id = SuperAdminOptions.UserId,
@@ -288,6 +288,7 @@ public class AuthService
                     Name = "Superadmin",
                     PasswordHash = string.Empty
                 },
+                cancellationToken,
                 "SuperAdmin"
             );
         }
@@ -313,7 +314,7 @@ public class AuthService
             return null;
         }
 
-        return CreateAuthResponse(user);
+        return await CreateAuthResponse(user, cancellationToken);
     }
 
     public async Task<User?> FindPortfolioHubSsoUserAsync(
@@ -383,11 +384,14 @@ public class AuthService
             cancellationToken
         );
 
-        return user is null ? null : CreateAuthResponse(user);
+        return user is null
+            ? null
+            : await CreateAuthResponse(user, cancellationToken);
     }
 
-    private AuthResponseDto CreateAuthResponse(
+    private async Task<AuthResponseDto> CreateAuthResponse(
         User user,
+        CancellationToken cancellationToken,
         string role = "User"
     )
     {
@@ -398,10 +402,12 @@ public class AuthService
 
         var issuer = _configuration["Jwt:Issuer"]
             ?? "CoursePlatform";
+        var tokenId = Guid.NewGuid().ToString("N");
 
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Jti, tokenId),
             new Claim(
                 JwtRegisteredClaimNames.Email,
                 user.Email
@@ -419,15 +425,16 @@ public class AuthService
             SecurityAlgorithms.HmacSha256
         );
 
+        var expiresAt = DateTime.UtcNow.AddHours(12);
         var token = new JwtSecurityToken(
             issuer: issuer,
             audience: issuer,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(12),
+            expires: expiresAt,
             signingCredentials: credentials
         );
 
-        return new AuthResponseDto
+        var response = new AuthResponseDto
         {
             Token = new JwtSecurityTokenHandler()
                 .WriteToken(token),
@@ -437,6 +444,31 @@ public class AuthService
             Name = user.Name,
             Role = role
         };
+
+        if (role == "User")
+        {
+            var allowedSubject = _configuration[
+                "PortfolioHubSso:AllowedSubject"
+            ] ?? "TestUser";
+            var ssoUser = await FindPortfolioHubSsoUserAsync(
+                allowedSubject,
+                cancellationToken
+            );
+            if (ssoUser?.Id == user.Id)
+            {
+                _dbContext.PortfolioHubSsoSessions.Add(
+                    new PortfolioHubSsoSession
+                    {
+                        TokenId = tokenId,
+                        UserId = user.Id,
+                        ExpiresAt = expiresAt
+                    }
+                );
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        return response;
     }
 
     private bool IsSuperAdminEmail(string email) =>

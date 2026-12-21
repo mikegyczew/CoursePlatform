@@ -28,6 +28,8 @@ public class CourseDbContext : DbContext
         Set<SsoTicketReplay>();
     public DbSet<SsoExchangeCode> SsoExchangeCodes =>
         Set<SsoExchangeCode>();
+    public DbSet<PortfolioHubSsoSession> PortfolioHubSsoSessions =>
+        Set<PortfolioHubSsoSession>();
     public DbSet<VocabularyItem> VocabularyItems => Set<VocabularyItem>();
     public DbSet<VocabularyCategory> VocabularyCategories => Set<VocabularyCategory>();
     public DbSet<VocabularyItemCategory> VocabularyItemCategories => Set<VocabularyItemCategory>();
@@ -114,6 +116,18 @@ public class CourseDbContext : DbContext
             .HasOne<User>()
             .WithMany()
             .HasForeignKey(code => code.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<PortfolioHubSsoSession>()
+            .HasKey(session => session.TokenId);
+
+        modelBuilder.Entity<PortfolioHubSsoSession>()
+            .HasIndex(session => new { session.UserId, session.ExpiresAt });
+
+        modelBuilder.Entity<PortfolioHubSsoSession>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(session => session.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<PasswordResetToken>()

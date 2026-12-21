@@ -286,6 +286,24 @@ namespace Backend.Migrations
                     b.ToTable("PendingRegistrations");
                 });
 
+            modelBuilder.Entity("Backend.Models.PortfolioHubSsoSession", b =>
+                {
+                    b.Property<string>("TokenId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TokenId");
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("PortfolioHubSsoSessions");
+                });
+
             modelBuilder.Entity("Backend.Models.SsoExchangeCode", b =>
                 {
                     b.Property<string>("CodeHash")
@@ -609,6 +627,15 @@ namespace Backend.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Backend.Models.PortfolioHubSsoSession", b =>
+                {
+                    b.HasOne("Backend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Backend.Models.SsoExchangeCode", b =>

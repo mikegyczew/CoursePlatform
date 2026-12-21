@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Backend.DTOs;
 using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -88,6 +90,78 @@ public sealed class PortfolioHubSsoController : ControllerBase
                 Title = "Kod logowania jest nieprawidłowy, wygasł lub został już użyty."
             })
             : Ok(result);
+    }
+
+    [HttpGet("status")]
+    [ProducesResponseType<PortfolioHubSsoStatusResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Status(
+        CancellationToken cancellationToken
+    )
+    {
+        Response.Headers.CacheControl = "no-store";
+        try
+        {
+            if (!IsHubStatusRequest())
+            {
+                return Unauthorized();
+            }
+
+            var isOnline = await _ssoService.IsConfiguredUserOnlineAsync(
+                cancellationToken
+            );
+            return Ok(new PortfolioHubSsoStatusResponse(
+                isOnline ? "online" : "offline"
+            ));
+        }
+        catch (PortfolioHubSsoConfigurationException exception)
+        {
+            _logger.LogError(
+                exception,
+                "Portfolio Hub SSO status polling is unavailable because its server configuration is invalid."
+            );
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Status logowania jest obecnie niedostępny."
+            );
+        }
+    }
+
+    private bool IsHubStatusRequest()
+    {
+        var secret = Environment.GetEnvironmentVariable(
+            "PORTFOLIO_HUB_SSO_SECRET"
+        );
+        if (
+            string.IsNullOrWhiteSpace(secret)
+            || Encoding.UTF8.GetByteCount(secret) < 32
+        )
+        {
+            throw new PortfolioHubSsoConfigurationException(
+                "PORTFOLIO_HUB_SSO_SECRET is missing or too short."
+            );
+        }
+
+        const string bearerPrefix = "Bearer ";
+        var authorization = Request.Headers.Authorization.ToString();
+        if (!authorization.StartsWith(
+                bearerPrefix,
+                StringComparison.OrdinalIgnoreCase
+            ))
+        {
+            return false;
+        }
+
+        var suppliedSecret = Encoding.UTF8.GetBytes(
+            authorization[bearerPrefix.Length..]
+        );
+        var configuredSecret = Encoding.UTF8.GetBytes(secret);
+        return suppliedSecret.Length == configuredSecret.Length
+            && CryptographicOperations.FixedTimeEquals(
+                suppliedSecret,
+                configuredSecret
+            );
     }
 
     private string GetCallbackUrl()

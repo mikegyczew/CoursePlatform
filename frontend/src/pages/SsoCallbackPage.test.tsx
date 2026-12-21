@@ -3,6 +3,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SsoCallbackPage } from "./SsoCallbackPage";
+import { logout } from "../services/authService";
 
 afterEach(() => {
   cleanup();
@@ -12,6 +13,28 @@ afterEach(() => {
 });
 
 describe("SSO callback", () => {
+  it("notifies the backend when ending a session", () => {
+    localStorage.setItem("authToken", "test-token");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(null, { status: 204 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    logout();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-token",
+        },
+      }
+    );
+    expect(localStorage.getItem("authToken")).toBeNull();
+    expect(localStorage.getItem("authUser")).toBeNull();
+  });
+
   it("shows a clear error for a ticket rejected by the backend", async () => {
     window.history.replaceState({}, "", "/sso/callback?error=sso_failed");
     const fetchMock = vi.fn();

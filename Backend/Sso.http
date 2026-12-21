@@ -1,4 +1,15 @@
 @baseUrl = http://127.0.0.1:5156
+@hubSecret = PASTE_THE_SHARED_SSO_SECRET_HERE
+@accessToken = PASTE_AN_ACCESS_TOKEN_HERE
+
+### Hub polls TestUser presence from its server, not from browser code
+GET {{baseUrl}}/sso/status
+Authorization: Bearer {{hubSecret}}
+Accept: application/json
+
+### End the current app session (the frontend calls this on logout)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
 
 ### Consume a signed Portfolio Hub ticket
 POST {{baseUrl}}/sso/consume
