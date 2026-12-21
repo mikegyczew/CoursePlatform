@@ -202,6 +202,57 @@ public sealed class PortfolioHubSsoServiceTests
     }
 
     [Fact]
+    public async Task StartupSeedCreatesConfirmedAccountWhenUnconfirmedTestUserExists()
+    {
+        using var secret = SetSecret();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var db = new CourseDbContext(
+            new DbContextOptionsBuilder<CourseDbContext>()
+                .UseSqlite(connection)
+                .Options
+        );
+        await db.Database.EnsureCreatedAsync();
+        db.Users.Add(new User
+        {
+            Email = "testuser@courseplatform.local",
+            Name = "TestUser",
+            PasswordHash = "not-used-by-sso",
+            EmailConfirmed = false
+        });
+        await db.SaveChangesAsync();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PortfolioHubSso:AllowedSubject"] = "TestUser",
+                ["Jwt:Key"] = "unit-test-jwt-signing-key-not-for-production",
+                ["Jwt:Issuer"] = "CoursePlatform"
+            })
+            .Build();
+
+        Assert.True(await DbSeeder.EnsurePortfolioHubSsoUserAsync(
+            db,
+            configuration
+        ));
+        var confirmedUser = await db.Users.SingleAsync(
+            user => user.EmailConfirmed
+        );
+        Assert.Equal("TestUser", confirmedUser.Name);
+
+        var authService = new AuthService(db, configuration, new TestEmailService());
+        var ssoService = new PortfolioHubSsoService(
+            db,
+            authService,
+            NullLogger<PortfolioHubSsoService>.Instance
+        );
+        var code = await ssoService.ConsumeTicketAsync(
+            CreateTicket(),
+            CancellationToken.None
+        );
+        Assert.NotNull(code);
+    }
+
+    [Fact]
     public async Task RejectsAmbiguousConfiguredTestUserName()
     {
         using var secret = SetSecret();

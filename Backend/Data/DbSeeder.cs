@@ -66,20 +66,34 @@ public static class DbSeeder
         var subject = string.IsNullOrWhiteSpace(configuredSubject)
             ? "TestUser"
             : configuredSubject.Trim();
-        var configuredEmail = configuration[
+        var configuredDemoEmail = configuration[
             "PortfolioHubSso:DemoUserEmail"
         ];
-        var email = string.IsNullOrWhiteSpace(configuredEmail)
+        var hasConfiguredDemoEmail = !string.IsNullOrWhiteSpace(
+            configuredDemoEmail
+        );
+        var email = !hasConfiguredDemoEmail
             ? subject.Contains('@', StringComparison.Ordinal)
                 ? subject.ToLowerInvariant()
                 : "testuser@courseplatform.local"
-            : configuredEmail.Trim().ToLowerInvariant();
+            : configuredDemoEmail!.Trim().ToLowerInvariant();
 
         var emailExists = await db.Users.AnyAsync(user => user.Email == email);
-        var subjectExists = await db.Users.AnyAsync(user => user.Name == subject);
-        if (emailExists || (string.IsNullOrWhiteSpace(configuredEmail) && subjectExists))
+        var subjectExists = await db.Users.AnyAsync(
+            user => user.Name == subject && user.EmailConfirmed
+        );
+        if (
+            (hasConfiguredDemoEmail && emailExists)
+            || (!hasConfiguredDemoEmail && subjectExists)
+            || (emailExists && subject.Contains('@', StringComparison.Ordinal))
+        )
         {
             return false;
+        }
+
+        if (emailExists)
+        {
+            email = $"testuser-{Guid.NewGuid():N}@courseplatform.local";
         }
 
         var randomPassword = Convert.ToHexString(
