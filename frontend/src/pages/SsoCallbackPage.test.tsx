@@ -57,9 +57,9 @@ describe("SSO callback", () => {
 
   it("shows a clear error for an invalid code without saving a partial session", async () => {
     window.history.replaceState({}, "", "/sso/callback?code=invalid-code");
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response("", { status: 401 })
-    );
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(new Response("", { status: 401 }));
     vi.stubGlobal("fetch", fetchMock);
     const onLogin = vi.fn();
 
@@ -73,7 +73,13 @@ describe("SSO callback", () => {
     );
     expect(window.location.pathname).toBe("/");
     expect(window.location.search).toBe("");
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/courses",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
       "/sso/exchange",
       expect.objectContaining({
         method: "POST",
@@ -83,5 +89,39 @@ describe("SSO callback", () => {
     expect(localStorage.getItem("authToken")).toBeNull();
     expect(localStorage.getItem("authUser")).toBeNull();
     expect(onLogin).not.toHaveBeenCalled();
+  });
+
+  it("does not exchange an SSO code when the backend health check fails", async () => {
+    window.history.replaceState({}, "", "/sso/callback?code=valid-code");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("", { status: 503 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onLogin = vi.fn();
+
+    const { findByRole } = render(
+      <SsoCallbackPage onLogin={onLogin} />
+    );
+
+    expect((await findByRole("alert")).textContent).toContain(
+      "Backend CoursePlatform jest obecnie niedostępny."
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(localStorage.getItem("authToken")).toBeNull();
+  });
+
+  it("shows the animated status while checking the frontend and backend", () => {
+    window.history.replaceState({}, "", "/sso/callback?code=valid-code");
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { getByRole, getByText } = render(
+      <SsoCallbackPage onLogin={vi.fn()} />
+    );
+
+    expect(getByRole("status").textContent).toContain("Frontend działa");
+    expect(getByRole("status").textContent).toContain("Sprawdzam backend...");
+    expect(getByText("00:60").textContent).toBe("00:60");
   });
 });

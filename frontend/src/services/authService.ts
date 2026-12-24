@@ -57,7 +57,25 @@ export async function login(
   return response.json();
 }
 
-export async function exchangeSsoCode(code: string): Promise<AuthResponse> {
+export async function checkBackendHealth(signal?: AbortSignal): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/courses`, { signal });
+  } catch {
+    throw new Error(
+      "Nie można połączyć się z backendem. Spróbuj ponownie."
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error("Backend CoursePlatform jest obecnie niedostępny.");
+  }
+}
+
+export async function exchangeSsoCode(
+  code: string,
+  signal?: AbortSignal
+): Promise<AuthResponse> {
   let response: Response;
   try {
     response = await fetch(`${SSO_API_URL}/exchange`, {
@@ -66,6 +84,7 @@ export async function exchangeSsoCode(code: string): Promise<AuthResponse> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ code }),
+      signal,
     });
   } catch {
     throw new Error(

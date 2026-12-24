@@ -1228,6 +1228,137 @@ body {
   color: #a4f0c2;
 }
 
+.sso-progress {
+  text-align: center;
+}
+
+.sso-progress h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.2rem;
+}
+
+.sso-orbit {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 1.5rem;
+  border: 1px solid rgba(0, 191, 255, 0.25);
+  border-radius: 50%;
+  animation: sso-orbit-spin 8s linear infinite;
+  box-shadow: 0 0 28px rgba(0, 191, 255, 0.12), inset 0 0 20px rgba(0, 191, 255, 0.08);
+}
+
+.sso-orbit::before,
+.sso-orbit::after {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(0, 191, 255, 0.22);
+  border-radius: 50%;
+  content: "";
+}
+
+.sso-orbit::after {
+  inset: 19px;
+  border-color: rgba(78, 205, 140, 0.35);
+}
+
+.sso-orbit-core {
+  position: absolute;
+  inset: 31px;
+  border-radius: 50%;
+  background: #00bfff;
+  box-shadow: 0 0 18px rgba(0, 191, 255, 0.85);
+  animation: sso-core-pulse 1.8s ease-in-out infinite;
+}
+
+.sso-orbit-dot {
+  position: absolute;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ecf8c;
+  box-shadow: 0 0 10px rgba(78, 207, 140, 0.9);
+}
+
+.sso-orbit-dot-one {
+  top: 8px;
+  left: 39px;
+}
+
+.sso-orbit-dot-two {
+  right: 12px;
+  bottom: 17px;
+  width: 5px;
+  height: 5px;
+  background: #00bfff;
+}
+
+.sso-progress-step {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.55rem 0;
+  color: #c1d5e0;
+  text-align: left;
+}
+
+.sso-progress-step > span {
+  display: inline-flex;
+  width: 1.35rem;
+  height: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 1px solid rgba(78, 205, 140, 0.5);
+  border-radius: 50%;
+  color: #75e5a5;
+  font-size: 0.8rem;
+}
+
+.sso-progress-step .sso-step-pending {
+  border-color: rgba(0, 191, 255, 0.45);
+  color: #00bfff;
+  animation: sso-core-pulse 1.2s ease-in-out infinite;
+}
+
+.sso-progress-step .sso-step-complete {
+  color: #75e5a5;
+}
+
+.sso-countdown {
+  margin: 1.5rem 0 0;
+  color: #9bb4c4;
+  font-size: 0.9rem;
+}
+
+.sso-countdown strong {
+  margin-left: 0.25rem;
+  color: #00bfff;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sso-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sso-core-pulse {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sso-orbit,
+  .sso-orbit-core,
+  .sso-progress-step .sso-step-pending {
+    animation: none;
+  }
+}
+
 .login-hint {
   margin: 0;
   color: #9bb4c4;
