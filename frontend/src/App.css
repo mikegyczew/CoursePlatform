@@ -1239,13 +1239,14 @@ body {
 
 .sso-orbit {
   position: relative;
-  width: 88px;
-  height: 88px;
-  margin: 0 auto 1.5rem;
-  border: 1px solid rgba(0, 191, 255, 0.25);
+  width: 116px;
+  height: 116px;
+  margin: 0 auto 1.75rem;
+  border: 1px solid rgba(0, 191, 255, 0.45);
   border-radius: 50%;
-  animation: sso-orbit-spin 8s linear infinite;
-  box-shadow: 0 0 28px rgba(0, 191, 255, 0.12), inset 0 0 20px rgba(0, 191, 255, 0.08);
+  background: radial-gradient(circle, rgba(0, 191, 255, 0.12), rgba(0, 191, 255, 0.015) 68%);
+  animation: sso-orbit-spin 9s linear infinite, sso-orbit-glow 3s ease-in-out infinite;
+  box-shadow: 0 0 32px rgba(0, 191, 255, 0.2), inset 0 0 24px rgba(0, 191, 255, 0.12);
 }
 
 .sso-orbit::before,
@@ -1257,18 +1258,26 @@ body {
   content: "";
 }
 
+.sso-orbit::before {
+  inset: 12px;
+  border-style: dashed;
+  border-color: rgba(0, 191, 255, 0.38);
+  animation: sso-orbit-spin-reverse 6s linear infinite;
+}
+
 .sso-orbit::after {
-  inset: 19px;
-  border-color: rgba(78, 205, 140, 0.35);
+  inset: 29px;
+  border-color: rgba(78, 205, 140, 0.5);
+  box-shadow: 0 0 15px rgba(78, 205, 140, 0.12);
 }
 
 .sso-orbit-core {
   position: absolute;
-  inset: 31px;
+  inset: 42px;
   border-radius: 50%;
-  background: #00bfff;
-  box-shadow: 0 0 18px rgba(0, 191, 255, 0.85);
-  animation: sso-core-pulse 1.8s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 30%, #b8f4ff, #00bfff 50%, #0879bc);
+  box-shadow: 0 0 12px #00bfff, 0 0 30px rgba(0, 191, 255, 0.75);
+  animation: sso-core-pulse 1.8s ease-in-out infinite, sso-core-glow 2.4s ease-in-out infinite;
 }
 
 .sso-orbit-dot {
@@ -1282,15 +1291,16 @@ body {
 }
 
 .sso-orbit-dot-one {
-  top: 8px;
-  left: 39px;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .sso-orbit-dot-two {
-  right: 12px;
-  bottom: 17px;
-  width: 5px;
-  height: 5px;
+  right: 17px;
+  bottom: 25px;
+  width: 6px;
+  height: 6px;
   background: #00bfff;
 }
 
@@ -1344,6 +1354,18 @@ body {
   }
 }
 
+@keyframes sso-orbit-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes sso-orbit-glow {
+  50% {
+    box-shadow: 0 0 46px rgba(0, 191, 255, 0.32), inset 0 0 30px rgba(0, 191, 255, 0.2);
+  }
+}
+
 @keyframes sso-core-pulse {
   50% {
     opacity: 0.55;
@@ -1351,8 +1373,15 @@ body {
   }
 }
 
+@keyframes sso-core-glow {
+  50% {
+    box-shadow: 0 0 18px #00bfff, 0 0 38px rgba(0, 191, 255, 0.9);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sso-orbit,
+  .sso-orbit::before,
   .sso-orbit-core,
   .sso-progress-step .sso-step-pending {
     animation: none;
