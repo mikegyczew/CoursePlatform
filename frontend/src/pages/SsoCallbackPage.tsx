@@ -95,7 +95,7 @@ export function SsoCallbackPage({ onLogin }: SsoCallbackPageProps) {
   return (
     <main className="login-page">
       <div className="login-card">
-        <h1>Logowanie Portfolio Hub</h1>
+        <h1>Logowanie</h1>
         {error ? (
           <>
             <p className="login-error" role="alert">{error}</p>
